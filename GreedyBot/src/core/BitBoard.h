@@ -187,14 +187,21 @@ typedef struct BitBoard{
 
     // these next few may be amalgamated eventually
 
-    uint8_t whiteToMove; // 0 if it is blacks turn and nonzero otherwise
+    uint8_t whiteToMove; // 0 if it is blacks turn and 1 otherwise
 
     uint8_t castling;// bit 3 for white king, bit 2 for white queen, bit 1 for black king, bit 0 for black queen, (this matches FEN order) other bits unused for now
 
     uint16_t halfMoves; // 50 move rule clock, when it reaches 100 the player whose turn it is can claim a draw
 
-    uint16_t moves; // move counter incremented after blacks mov
+    uint16_t moves; // move counter incremented after blacks move
 
+    // the positions of the two kings from 0-63
+    uint8_t blackKingPos;
+    uint8_t whiteKingPos;
+
+    // two more bitboards that store all black pieces and all white pieces
+    uint64_t blackPieces;
+    uint64_t whitePieces;
 
     // even though 0 is a real squre we will use 0 to mean en passant is not possible since en passant on h1 is impossible 
     // non zero values here are assumed to be valid en passant squares
@@ -216,6 +223,7 @@ void printBits32(uint32_t);
 void printBits64(uint64_t);
 void printBitBoard64(uint64_t);
 void debugPrintBitBoard(BitBoard);
+void printBoard(BitBoard);
 
 
 #endif

@@ -67,6 +67,10 @@ int validBitBoard(BitBoard board){ // this function is now a full check but rath
 
     }
 
+    if(__builtin_ctzll(board.black.k) != board.blackKingPos) return 0;
+
+    if(__builtin_ctzll(board.white.k) != board.whiteKingPos) return 0;
+
 
     return 1;
 
@@ -76,9 +80,10 @@ int validBitBoard(BitBoard board){ // this function is now a full check but rath
 int isSquareAttacked(BitBoard *board, uint8_t square){
 
     RawBoard *friendlyPieces = ((RawBoard*)board + board->whiteToMove);
-    uint64_t wholeBoard = board->white.p | board->white.n | board->white.b | board->white.r | board->white.q | board->white.k | board->black.p | board->black.n | board->black.b | board->black.r | board->black.q | board->black.k;
     
-    uint64_t bishopAttacks = getBishopAttacks(square, wholeBoard), rookAttacks = getRookAttacks(square, wholeBoard), pawnAttacks = board->whiteToMove ? basicPawnMasksBlack[square] : basicPawnMasksWhite[square];
+    uint64_t bishopAttacks = getBishopAttacks(square, board->blackPieces | board->whitePieces);
+    uint64_t rookAttacks = getRookAttacks(square, board->blackPieces | board->whitePieces);
+    uint64_t pawnAttacks = board->whiteToMove ? basicPawnMasksBlack[square] : basicPawnMasksWhite[square];
 
     return ((rookAttacks | bishopAttacks) & friendlyPieces->q) || (rookAttacks & friendlyPieces->r) || (bishopAttacks & friendlyPieces->b) || (basicKnightMasks[square] & friendlyPieces->n) || (pawnAttacks & friendlyPieces->p) || (basicKingMasks[square] & friendlyPieces->k);
 
@@ -224,5 +229,65 @@ void debugPrintBitBoard(BitBoard board){
 
     printf("enPassant:\n");
     printBitBoard64(board.enPassant);
+
+}
+
+void printBoard(BitBoard board){
+
+    printf("\nEntire Board: uppercase for black lowercase for white.\n");
+
+    for(int i = 63; i >= 0; i--){
+
+        uint64_t pos = 1ull << i;
+
+
+        if(i % 8 == 7){
+            printf("\n");
+        }
+
+        if(pos & board.black.k){
+            printf("K ");
+        }
+        else if(pos & board.black.q){
+            printf("Q ");
+        }
+        else if(pos & board.black.r){
+            printf("R ");
+        }
+        else if(pos & board.black.b){
+            printf("B ");
+        }
+        else if(pos & board.black.n){
+            printf("N ");
+        }
+        else if(pos & board.black.p){
+            printf("P ");
+        }
+        else if(pos & board.white.k){
+            printf("k ");
+        }
+        else if(pos & board.white.q){
+            printf("q ");
+        }
+        else if(pos & board.white.r){
+            printf("r ");
+        }
+        else if(pos & board.white.b){
+            printf("b ");
+        }
+        else if(pos & board.white.n){
+            printf("n ");
+        }
+        else if(pos & board.white.p){
+            printf("p ");
+        }
+        else{
+            printf("* ");
+        }
+
+
+    }
+
+    printf("\n\n");
 
 }
