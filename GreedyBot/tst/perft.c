@@ -28,14 +28,23 @@ uint64_t perft(BitBoard *board, int depth){
 
 }
 
-int main(){
+int main(int argc, char **argv){
+    
+    int depth;
+
+    if(argc < 2){
+        depth = 6;
+    }
+    else{
+        depth = atoi(argv[1]);
+    }
 
     char *FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
     BitBoard board = fenToBitBoard(FEN);
 
-    uint64_t perftRes = perft(&board, 6);
+    uint64_t perftRes = perft(&board, depth);
 
-    printf("%lu\n", perftRes);
+    printf("\nSearched %lu nodes in perft %d test from the starting position\n", perftRes, depth);
 
 }

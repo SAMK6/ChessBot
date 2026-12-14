@@ -57,7 +57,7 @@ int main(int argc, char** argv){
 
     uint64_t ans;
 
-    printf("PERFT TESTS\n\n");
+    printf("\nPERFT TESTS\n\n");
     for(int i = 0; i < 7; i++){
 
         ans = perft(&board, i);

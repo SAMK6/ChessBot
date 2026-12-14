@@ -29,7 +29,7 @@ int main(int argc, char** argv){
 
     int count = 0, wrong = 0;
 
-    printf("Testing board translator\n");
+    printf("TESTING BOARD TRANSLATOR\n");
 
     while(fgets(fen, sizeof(fen), file) != NULL) {
         // Remove the newline character
@@ -79,7 +79,7 @@ int main(int argc, char** argv){
         return 0;
     }
 
-    printf("Testing move translator\n");
+    printf("TESTING MOVE TRANSLATOR\n");
 
     count = 0;
     wrong = 0;
@@ -119,7 +119,7 @@ int main(int argc, char** argv){
 
                 if(tempMove != moves[i]){
                     wrong++;
-                    printf("Error with FEN: %s. Move: %u\nProduced: %u, and %s\n", fen, moves[i], tempMove, UCImove);
+                    printf("Error with FEN: %s. Move: %u\nProduced: %u, and %s\n\n", fen, moves[i], tempMove, UCImove);
                 }
 
 
@@ -130,7 +130,7 @@ int main(int argc, char** argv){
 
     }
 
-    printf("FENs processed: %d\nwrong: %d\n", count, wrong);
+    printf("FENs processed: %d\nwrong: %d\n\n", count, wrong);
     fclose(file);
 
 

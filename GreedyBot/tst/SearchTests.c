@@ -8,6 +8,8 @@ int main(){
 
     // this is a test for time simply call with time argument to get system time
 
+    printf("\nSEARCH TESTS\n");
+
     uint64_t numNodes = 0ull;
 
 
@@ -17,7 +19,7 @@ int main(){
 
     bestMove(board, 6, &numNodes);
 
-    printf("Position: %s\nNodes %lu\n", FEN, numNodes);
+    printf("Position: %s\nNodes %lu\n\n", FEN, numNodes);
 
     numNodes = 0ull;
 
@@ -28,7 +30,7 @@ int main(){
 
     bestMove(board, 6, &numNodes);
 
-    printf("Position: %s\nNodes %lu\n", FEN, numNodes);
+    printf("Position: %s\nNodes %lu\n\n", FEN, numNodes);
 
     numNodes = 0ull;
 
@@ -39,7 +41,7 @@ int main(){
 
     bestMove(board, 1, &numNodes);
 
-    printf("Position: %s\nNodes %lu\n", FEN, numNodes);
+    printf("Position: %s\nNodes %lu\n\n", FEN, numNodes);
     
     numNodes = 0ull;
 
@@ -50,6 +52,6 @@ int main(){
 
     bestMove(board, 6, &numNodes);
 
-    printf("Position: %s\nNodes %lu\n", FEN, numNodes);
+    printf("Position: %s\nNodes %lu\n\n", FEN, numNodes);
 
 }

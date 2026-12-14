@@ -10,6 +10,8 @@ int main(){
 
     int wrong = 0;
 
+    printf("TESTING MAGIC BITBOARDS\n");
+
 
     char *FEN = "r3kb1r/pb2qppp/1pp2n2/3p4/3N4/8/PPP2PPP/RNBQR1K1 b kq - 1 11";
     BitBoard board = fenToBitBoard(FEN);

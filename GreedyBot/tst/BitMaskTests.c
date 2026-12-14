@@ -8,6 +8,8 @@ int main(int argc, char** argv){
 
     int knightFails = 0, bishopFails = 0, rookFails = 0, kingFails = 0;
 
+    printf("TESTING BITMASKS\n");
+
 
     for(uint8_t i = 0; i < 64; i++){
 
@@ -45,7 +47,7 @@ int main(int argc, char** argv){
 
     }
 
-    printf("Knight fails: %d\nBishop fails: %d\nRook fails: %d\nKing fails: %d\n", knightFails, bishopFails, rookFails, kingFails);
+    printf("Knight fails: %d\nBishop fails: %d\nRook fails: %d\nKing fails: %d\n\n", knightFails, bishopFails, rookFails, kingFails);
 
 
 }

@@ -71,7 +71,7 @@ int main(int argc, char** argv){
         
     }
 
-    printf("processed: %d\nwrong: %d\n", processed, wrong);
+    printf("processed: %d\nwrong: %d\n\n", processed, wrong);
 
     // Close the file pointer
     pclose(fp);
@@ -79,7 +79,7 @@ int main(int argc, char** argv){
 
 
 
-    printf("\n\nTESTING MOVE GENERATOR\n");
+    printf("TESTING MOVE GENERATOR\n");
     fp = fopen("data/move_generator_data.txt", "r");
 
 
@@ -143,7 +143,7 @@ int main(int argc, char** argv){
 
     }
 
-    printf("processed: %d\nwrong: %d\n", processed, wrong);
+    printf("processed: %d\nwrong: %d\n\n", processed, wrong);
 
 
     return 0;
