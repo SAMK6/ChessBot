@@ -23,7 +23,7 @@ float quiescenceSearch(BitBoard *board, float alpha, float beta, uint64_t *numNo
     Move moves[218];
 
     int numMoves = board->whiteToMove ? generateMovesWhite(board, moves) : generateMovesBlack(board, moves); // might need to make a generate captures function
-    uint8_t kingPos;
+    SquareNum kingPos;
     BitBoard tempBoard;
 
     for(int i = 0; i < numMoves; i++){
@@ -60,7 +60,7 @@ float search(BitBoard *board, int depth, float alpha, float beta, uint64_t *numN
     Move moves[218];
     int numMoves = board->whiteToMove ? generateMovesWhite(board, moves) : generateMovesBlack(board, moves);
     float eval, bestScore = -INFINITY;
-    uint8_t kingPos;
+    SquareNum kingPos;
     BitBoard tempBoard;
 
     // printf("%d\n", numMoves);
@@ -105,7 +105,7 @@ Move bestMove(BitBoard board, int depth, uint64_t *numNodes){
 
     // printf("%d\n\n", numMoves);
 
-    uint8_t kingPos;
+    SquareNum kingPos;
     BitBoard tempBoard;
     float eval, alpha = -INFINITY;
 

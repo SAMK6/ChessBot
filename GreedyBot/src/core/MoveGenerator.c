@@ -13,8 +13,6 @@
 
 */
 
-
-
 void makeMove(BitBoard *board, const Move move){
 
     RawBoard *friendlyPieces, *enemyPieces;

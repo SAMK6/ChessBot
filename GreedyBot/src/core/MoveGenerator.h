@@ -120,6 +120,7 @@ static inline Move buildMove(const SquareNum from, const SquareNum to, const uin
 
 // tells you what piece is on a square, returns the piece code from MovGenerator.h comment
 // square should have popcount == 1
+// will return 0 (black pawn) if the square is empty so dont call on empty board
 static inline int whatPiece(const BitBoard* board, const Square square){
 
     return (!!(*((PieceBoard*)board + 0) & square) * 0) | (!!(*((PieceBoard*)board + 1) & square) * 1) | (!!(*((PieceBoard*)board + 2) & square) * 2) | (!!(*((PieceBoard*)board + 3) & square) * 3) | (!!(*((PieceBoard*)board + 4) & square) * 4) | (!!(*((PieceBoard*)board + 5) & square) * 5) | (!!(*((PieceBoard*)board + 6) & square) * 6) | (!!(*((PieceBoard*)board + 7) & square) * 7) | (!!(*((PieceBoard*)board + 8) & square) * 8) | (!!(*((PieceBoard*)board + 9) & square) * 9) | (!!(*((PieceBoard*)board + 10) & square) * 10) | (!!(*((PieceBoard*)board + 11) & square) * 11);
@@ -129,7 +130,8 @@ static inline int whatPiece(const BitBoard* board, const Square square){
 
 
 
-void makeMove(BitBoard*, const Move); // makes a move and puts it into the memory at the pointer
+void makeMove(BitBoard*, const Move);
+void unmakeMove(BitBoard*, const Move);
 int generateMovesBlack(const BitBoard*, Move*);
 int generateMovesWhite(const BitBoard*, Move*);
 
