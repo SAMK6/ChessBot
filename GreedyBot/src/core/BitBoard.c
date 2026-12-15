@@ -7,7 +7,7 @@
 int validBitBoard(const BitBoard board){ // this function is now a full check but rather some general sanity checks
 
     // first check is since there cannot be two peices on one squre the bitwise and of all the piece boards should be 0
-    uint64_t check = board.white.k & board.white.q & board.white.r & board.white.b & board.white.n & board.white.p & board.black.k & board.black.q & board.black.r & board.black.b & board.black.n & board.black.p;
+    PieceBoard check = board.white.k & board.white.q & board.white.r & board.white.b & board.white.n & board.white.p & board.black.k & board.black.q & board.black.r & board.black.b & board.black.n & board.black.p;
     if(check){
         return 0;
     }
@@ -20,18 +20,18 @@ int validBitBoard(const BitBoard board){ // this function is now a full check bu
             return 0; // only 1 bit should ever be set
         }
 
-        uint64_t pawn;
+        Square pawnSquare;
         if(board.enPassant > A5 && board.enPassant < H7){ // black pawn can be captured en passant
-            pawn = board.enPassant >> 8;
+            pawnSquare = board.enPassant >> 8;
 
-            if(!((pawn & board.black.p) == pawn) || !board.whiteToMove){
+            if(!((pawnSquare & board.black.p) == pawnSquare) || !board.whiteToMove){
                 return 0;
             }
         }
         else if(board.enPassant > A2 && board.enPassant < H4){ // white pawn can be captured en passant
-            pawn = board.enPassant << 8;
+            pawnSquare = board.enPassant << 8;
 
-            if(!((pawn & board.white.p) == pawn) || board.whiteToMove){
+            if(!((pawnSquare & board.white.p) == pawnSquare) || board.whiteToMove){
                 return 0;
             }
         }
@@ -77,13 +77,13 @@ int validBitBoard(const BitBoard board){ // this function is now a full check bu
 }
 
 // function that checks if square can be attacked by the player whose turn it is
-int isSquareAttacked(const BitBoard *board, uint8_t square){
+int isSquareAttacked(const BitBoard *board, SquareNum square){
 
     RawBoard *friendlyPieces = ((RawBoard*)board + board->whiteToMove);
     
-    uint64_t bishopAttacks = getBishopAttacks(square, board->blackPieces | board->whitePieces);
-    uint64_t rookAttacks = getRookAttacks(square, board->blackPieces | board->whitePieces);
-    uint64_t pawnAttacks = board->whiteToMove ? basicPawnMasksBlack[square] : basicPawnMasksWhite[square];
+    PieceBoard bishopAttacks = getBishopAttacks(square, board->blackPieces | board->whitePieces);
+    PieceBoard rookAttacks = getRookAttacks(square, board->blackPieces | board->whitePieces);
+    PieceBoard pawnAttacks = board->whiteToMove ? basicPawnMasksBlack[square] : basicPawnMasksWhite[square];
 
     return ((rookAttacks | bishopAttacks) & friendlyPieces->q) || (rookAttacks & friendlyPieces->r) || (bishopAttacks & friendlyPieces->b) || (basicKnightMasks[square] & friendlyPieces->n) || (pawnAttacks & friendlyPieces->p) || (basicKingMasks[square] & friendlyPieces->k);
 

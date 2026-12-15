@@ -152,17 +152,41 @@
 #define B8num ((uint8_t)62)
 #define A8num ((uint8_t)63)
 
+
+typedef uint8_t SquareNum;
+typedef uint64_t Square;
+typedef uint64_t PieceBoard;
+
+// the only difference between a Square and a piecboard is that a pieceboard denotes the pieces on a boards so it can have zero or multiple pieces on it (i.e. a popcount of anything) whereas a square is just representing a square so the popcount must be one
+
+typedef enum Piece {
+    BLACK_PAWN    = 0,
+    BLACK_KNIGHT  = 1,
+    BLACK_BISHOP  = 2,
+    BLACK_ROOK    = 3,
+    BLACK_QUEEN   = 4,
+    BLACK_KING    = 5,
+    WHITE_PAWN    = 6,
+    WHITE_KNIGHT  = 7,
+    WHITE_BISHOP  = 8,
+    WHITE_ROOK    = 9,
+    WHITE_QUEEN   = 10,
+    WHITE_KING    = 11,
+    NONE          = 12
+} Piece;
+
 // struct that simply stores peice location data each bitboard has one for black and one for white
 typedef struct RawBoard{
 
-    uint64_t p; // pawns
-    uint64_t n; // knights
-    uint64_t b; // bishops
-    uint64_t r; // rooks
-    uint64_t q; // queen
-    uint64_t k; // king
+    PieceBoard p; // pawns
+    PieceBoard n; // knights
+    PieceBoard b; // bishops
+    PieceBoard r; // rooks
+    PieceBoard q; // queen
+    PieceBoard k; // king
 
 } RawBoard;
+
 
 /* 
     INTERNAL BOARD REPRESENTATION
@@ -196,21 +220,21 @@ typedef struct BitBoard{
     uint16_t moves; // move counter incremented after blacks move
 
     // the positions of the two kings from 0-63
-    uint8_t blackKingPos;
-    uint8_t whiteKingPos;
+    SquareNum blackKingPos;
+    SquareNum whiteKingPos;
 
     // two more bitboards that store all black pieces and all white pieces
-    uint64_t blackPieces;
-    uint64_t whitePieces;
+    PieceBoard blackPieces;
+    PieceBoard whitePieces;
 
     // even though 0 is a real squre we will use 0 to mean en passant is not possible since en passant on h1 is impossible 
     // non zero values here are assumed to be valid en passant squares
-    uint64_t enPassant;
+    Square enPassant;
 
 
 } BitBoard;
 
-int isSquareAttacked(const BitBoard *, const uint8_t);
+int isSquareAttacked(const BitBoard *, const SquareNum);
 
 // there are a few basic and easy checks we can do to increase confidence the bitboard is good
 // it should be noted that passing this check does NOT garuntee a valid board, only that it passed this sanity check

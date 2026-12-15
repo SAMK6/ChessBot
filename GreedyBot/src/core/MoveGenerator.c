@@ -14,18 +14,18 @@
 */
 
 // builds a move from pieces of the move as specified by the move typedef and comment in MoveGenerator.h
-static inline Move buildMove(int from, int to, int code, int piece){
+static inline Move buildMove(const SquareNum from, const SquareNum to, const uint8_t code, const Piece piece, const Piece capPiece, const uint8_t castling, const SquareNum enPassant, const uint16_t halfMoves){
 
-    return ((Move)from | ((Move)to << 6) | ((Move)code << 12) | ((Move)piece << 16));
+    return ((Move)from | ((Move)to << 6) | ((Move)code << 12) | ((Move)piece << 16) | ((Move)capPiece << 20) | ((Move)castling << 24) | ((Move)enPassant << 28) | ((Move)halfMoves << 34));
 
 }
 
 
 // tells you what piece is on a square, returns the piece code from MovGenerator.h comment
 // square should have popcount == 1
-static inline int whatPiece(BitBoard* board, uint64_t square){
+static inline int whatPiece(const BitBoard* board, const Square square){
 
-    return (!!(*((uint64_t*)board + 0) & square) * 0) | (!!(*((uint64_t*)board + 1) & square) * 1) | (!!(*((uint64_t*)board + 2) & square) * 2) | (!!(*((uint64_t*)board + 3) & square) * 3) | (!!(*((uint64_t*)board + 4) & square) * 4) | (!!(*((uint64_t*)board + 5) & square) * 5) | (!!(*((uint64_t*)board + 6) & square) | 6) | (!!(*((uint64_t*)board + 7) & square) * 7) | (!!(*((uint64_t*)board + 8) & square) * 8) | (!!(*((uint64_t*)board + 9) & square) * 9) | (!!(*((uint64_t*)board + 10) & square) * 10) | (!!(*((uint64_t*)board + 11) & square) * 11);
+    return (!!(*((PieceBoard*)board + 0) & square) * 0) | (!!(*((PieceBoard*)board + 1) & square) * 1) | (!!(*((PieceBoard*)board + 2) & square) * 2) | (!!(*((PieceBoard*)board + 3) & square) * 3) | (!!(*((PieceBoard*)board + 4) & square) * 4) | (!!(*((PieceBoard*)board + 5) & square) * 5) | (!!(*((PieceBoard*)board + 6) & square) | 6) | (!!(*((PieceBoard*)board + 7) & square) * 7) | (!!(*((PieceBoard*)board + 8) & square) * 8) | (!!(*((PieceBoard*)board + 9) & square) * 9) | (!!(*((PieceBoard*)board + 10) & square) * 10) | (!!(*((PieceBoard*)board + 11) & square) * 11);
 
 }
 
@@ -36,33 +36,31 @@ void makeMove(BitBoard *board, const Move move){
     RawBoard *friendlyPieces, *enemyPieces;
 
     // break the move down into its parts
-    uint64_t startSquare = 1ull << (move & startMask);
-    uint64_t endSquare = 1ull << ((move & endMask) >> 6);
+    Square startSquare = 1ull << (move & startMask);
+    Square endSquare = 1ull << ((move & endMask) >> 6);
     uint32_t isCapture = move & isCaptureMask;
     uint32_t misc = (move & miscMask) >> 12;
-    uint32_t piece = (move & pieceMask) >> 16;
+    Piece movedPiece = (move & pieceMask) >> 16;
+    Piece capturedPiece = (move & capPieceMask) >> 20;
+    uint8_t castlingRights = (move & castlingMask) >> 24;
+    Square enPassantSquare = (move & enPassantMask) >> 28;
+    uint16_t halfMoveCount = (move & halfMoveMask) >> 34;
 
-    // these three lines depend on the BitBoard structure as it is on sept 26th 2024 at 5:17PM
+    // pointer tricks that depend on the bitboard structure but reduce control flow
     // please forgive me for these sins
-    uint64_t *movedPiece = ((uint64_t*)board + piece);
+    PieceBoard *movedPieceBoard = ((PieceBoard*)board + movedPiece);
     friendlyPieces = ((RawBoard*)board + board->whiteToMove);
     enemyPieces = ((RawBoard*)board + !board->whiteToMove);
 
-    uint64_t *friendlyBoard = (&(board->blackPieces) + board->whiteToMove);
+    PieceBoard *friendlyBoard = (&(board->blackPieces) + board->whiteToMove);
 
     // if the move is a capture we have to remove the enemy piece from the square
     if(isCapture){
         
-        uint64_t capSquare;
+        Square capSquare = (misc == (uint16_t)5) ? (board->whiteToMove ? endSquare >> 8 : endSquare << 8) : endSquare;
 
-        if(misc == (uint16_t)5){ // this is an enpassant capture
-            capSquare = board->whiteToMove ? endSquare >> 8 : endSquare << 8;
-        }
-        else{
-            capSquare = endSquare;
-        }
+        *((PieceBoard*)board + capturedPiece) ^= capSquare;
 
-        *((uint64_t*)board + whatPiece(board, capSquare)) ^= capSquare;
         *(&board->blackPieces + !board->whiteToMove) ^= capSquare;
 
     }
@@ -70,7 +68,7 @@ void makeMove(BitBoard *board, const Move move){
     // the move mask has a 1 on the start and end square and 0s everywhere else, 
     // so XORing it with the bitboard of the moved piece toggels off the start bit where the piece started 
     // and toggles on the end square where the piece ends
-    *movedPiece ^= startSquare | endSquare;
+    *movedPieceBoard ^= startSquare | endSquare;
     *friendlyBoard ^= startSquare | endSquare;
 
     // now if the move was a castling move we have to also move the appropriate rook
@@ -88,8 +86,8 @@ void makeMove(BitBoard *board, const Move move){
 
     if(move & isPromoMask){ // if the move is a promo we have to add a new piece and remove the pawn from the end of the board
         
-        *movedPiece &= ~endSquare; // first remove the pawn
-        *((uint64_t*)friendlyPieces + 1 + ((move & promoPieceMask) >> 12)) |= endSquare; // now add the promoted piece (another sin)
+        *movedPieceBoard &= ~endSquare; // first remove the pawn
+        *((PieceBoard*)friendlyPieces + 1 + ((move & promoPieceMask) >> 12)) |= endSquare; // now add the promoted piece (another sin)
 
     }
 
@@ -97,23 +95,13 @@ void makeMove(BitBoard *board, const Move move){
     board->moves += (uint16_t)!board->whiteToMove; // if it was black that just moved we update the move counter
 
     // update the halfmove clock according to if the move was a pawn move capture or neither
-    if(*movedPiece == friendlyPieces->p || isCapture){
-        board->halfMoves = 0;
-    }
-    else{
-        board->halfMoves++;
-    }
+    board->halfMoves = (movedPiece == BLACK_PAWN || movedPiece == WHITE_PAWN || isCapture) ? 0 : halfMoveCount + 1;
 
     // update the en passant square if it was a double pawn push
-    if(misc == (uint16_t)1){
-        board->enPassant = board->whiteToMove ? endSquare >> 8 : endSquare << 8;
-    }
-    else{
-        board->enPassant = 0ull;
-    }
+    board->enPassant = (misc == (uint16_t)1) ? (board->whiteToMove ? endSquare >> 8 : endSquare << 8) : 0ull;
 
     // update castling rights and kingpos if king moved
-    if(*movedPiece == friendlyPieces->k){
+    if(*movedPieceBoard == friendlyPieces->k){
         board->castling &= ~(board->whiteToMove ? (uint8_t)12 : (uint8_t)3);
         *(&board->blackKingPos + board->whiteToMove) = __builtin_ctzll(friendlyPieces->k);
     }
@@ -134,10 +122,10 @@ void makeMove(BitBoard *board, const Move move){
 
 int generateMovesWhite(const BitBoard *board, Move *moves){
 
-    uint64_t opBoard = board->blackPieces;
-    uint64_t myBoard = board->whitePieces;
+    PieceBoard opBoard = board->blackPieces;
+    PieceBoard myBoard = board->whitePieces;
     // a board that contains all pieces
-    uint64_t wholeBoard = opBoard | myBoard;
+    PieceBoard wholeBoard = opBoard | myBoard;
 
 
     /*
@@ -164,9 +152,9 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
     int pos = 0; // where in the movelist to put moves
 
 
-    uint64_t pieces = myBoard;
-    int square = 63 - __builtin_clzll(pieces);
-    uint64_t currentSquare = 1ull << square;
+    PieceBoard pieces = myBoard;
+    SquareNum square = 63 - __builtin_clzll(pieces);
+    Square currentSquare = 1ull << square;
     while(pieces){
 
         if(currentSquare & board->white.p){ // found a pawn
@@ -174,42 +162,46 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
             if(!((currentSquare << 8) & wholeBoard)){ // there is nothing stopping a single pawn push
                 if(square < H7num){ // no promotion
                     
-                    *(moves + pos++) = buildMove(square, (square + 8), 0, 6);
+                    moves[pos++] = buildMove(square, (square + 8), QUIET, WHITE_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
                     if(square < H3num && !((currentSquare << 16) & wholeBoard)){ // generate the double pawn push
-                        *(moves + pos++) = buildMove(square, (square + 16), 1, 6);
+                        moves[pos++] = buildMove(square, (square + 16), DOUBLE_PAWN_PUSH, WHITE_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
                     }
 
                 }
                 else{ // promos
 
-                    *(moves + pos++) = buildMove(square, (square + 8), 8, 6);
+                    moves[pos++] = buildMove(square, (square + 8), KNIGHT_PROMO, WHITE_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
-                    *(moves + pos++) = buildMove(square, (square + 8), 9, 6);
+                    moves[pos++] = buildMove(square, (square + 8), BISHOP_PROMO, WHITE_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
-                    *(moves + pos++) = buildMove(square, (square + 8), 10, 6);
+                    moves[pos++] = buildMove(square, (square + 8), ROOK_PROMO, WHITE_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
-                    *(moves + pos++) = buildMove(square, (square + 8), 11, 6);
+                    moves[pos++] = buildMove(square, (square + 8), QUEEN_PROMO, WHITE_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
                 }
 
                 
             }
 
             // check if we can capture with the pawn
-            uint64_t pawnCaptures = basicPawnMasksWhite[square] & opBoard;
-            int capturePos = 63 - __builtin_clzll(pawnCaptures);
+            PieceBoard pawnCaptures = basicPawnMasksWhite[square] & opBoard;
+            SquareNum capturePos = 63 - __builtin_clzll(pawnCaptures);
+            Piece captured;
             while(pawnCaptures){
+
+                captured = whatPiece(board, 1ull << capturePos);
+
                 if(capturePos < H8num){
-                    *(moves + pos++) = buildMove(square, capturePos, 4, 6);
+                    moves[pos++] = buildMove(square, capturePos, CAPTURE, WHITE_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
                 }
                 else{ // promo captures
-                    *(moves + pos++) = buildMove(square, capturePos, 12, 6);
+                    moves[pos++] = buildMove(square, capturePos, KNIGHT_PROMO_CAPTURE, WHITE_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
-                    *(moves + pos++) = buildMove(square, capturePos, 13, 6);
+                    moves[pos++] = buildMove(square, capturePos, BISHOP_PROMO_CAPTURE, WHITE_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
-                    *(moves + pos++) = buildMove(square, capturePos, 14, 6);
+                    moves[pos++] = buildMove(square, capturePos, ROOK_PROMO_CAPTURE, WHITE_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
-                    *(moves + pos++) = buildMove(square, capturePos, 15, 6);
+                    moves[pos++] = buildMove(square, capturePos, QUEEN_PROMO_CAPTURE, WHITE_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
                 }
 
                 pawnCaptures ^= (1ull << capturePos);
@@ -217,19 +209,22 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
             }
 
             // finally check enpassant captures
-            uint64_t enPassantCaps = basicPawnMasksWhite[square] & board->enPassant;
+            PieceBoard enPassantCaps = basicPawnMasksWhite[square] & board->enPassant;
             if(enPassantCaps){
-                *(moves + pos++) = buildMove(square, __builtin_ctzll(enPassantCaps), 5, 6);
+                moves[pos++] = buildMove(square, __builtin_ctzll(enPassantCaps), EN_PASSANT_CAPTURES, WHITE_PAWN, whatPiece(board, enPassantCaps), board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
             }
 
         }
         else if(currentSquare & board->white.n){ // found a knight
 
-            uint64_t knightMoves = basicKnightMasks[square] & ~myBoard;
-            int capturePos = 63 - __builtin_clzll(knightMoves);
+            PieceBoard knightMoves = basicKnightMasks[square] & ~myBoard;
+            SquareNum capturePos = 63 - __builtin_clzll(knightMoves);
             while(knightMoves){
-                int code = ((1ull << capturePos) & opBoard) ? 4 : 0;
-                *(moves + pos++) = buildMove(square, capturePos, code, 7);
+                
+                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+                moves[pos++] = buildMove(square, capturePos, code, WHITE_KNIGHT, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
                 knightMoves ^= (1ull << capturePos);
                 capturePos = 63 - __builtin_clzll(knightMoves);
@@ -238,11 +233,14 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
         }
         else if(currentSquare & board->white.b){ // found a bishop
 
-            uint64_t bishopMoves = getBishopAttacks(square, wholeBoard) & ~myBoard;
-            int capturePos = 63 - __builtin_clzll(bishopMoves);
+            PieceBoard bishopMoves = getBishopAttacks(square, wholeBoard) & ~myBoard;
+            SquareNum capturePos = 63 - __builtin_clzll(bishopMoves);
             while(bishopMoves){
-                int code = ((1ull << capturePos) & opBoard) ? 4 : 0;
-                *(moves + pos++) = buildMove(square, capturePos, code, 8);
+
+                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+                moves[pos++] = buildMove(square, capturePos, code, WHITE_BISHOP, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
                 bishopMoves ^= (1ull << capturePos);
                 capturePos = 63 - __builtin_clzll(bishopMoves);
@@ -251,11 +249,14 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
         }
         else if(currentSquare & board->white.r){ // found a rook
 
-            uint64_t rookMoves = getRookAttacks(square, wholeBoard) & ~myBoard;
-            int capturePos = 63 - __builtin_clzll(rookMoves);
+            PieceBoard rookMoves = getRookAttacks(square, wholeBoard) & ~myBoard;
+            SquareNum capturePos = 63 - __builtin_clzll(rookMoves);
             while(rookMoves){
-                int code = ((1ull << capturePos) & opBoard) ? 4 : 0;
-                *(moves + pos++) = buildMove(square, capturePos, code, 9);
+
+                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+                moves[pos++] = buildMove(square, capturePos, code, WHITE_ROOK, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
                 rookMoves ^= (1ull << capturePos);
                 capturePos = 63 - __builtin_clzll(rookMoves);
@@ -264,11 +265,14 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
         }
         else if(currentSquare & board->white.q){ // found a queen
 
-            uint64_t queenMoves = (getBishopAttacks(square, wholeBoard) | getRookAttacks(square, wholeBoard)) & ~myBoard;
-            int capturePos = 63 - __builtin_clzll(queenMoves);
+            PieceBoard queenMoves = (getBishopAttacks(square, wholeBoard) | getRookAttacks(square, wholeBoard)) & ~myBoard;
+            SquareNum capturePos = 63 - __builtin_clzll(queenMoves);
             while(queenMoves){
-                int code = ((1ull << capturePos) & opBoard) ? 4 : 0;
-                *(moves + pos++) = buildMove(square, capturePos, code, 10);
+
+                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+                
+                moves[pos++] = buildMove(square, capturePos, code, WHITE_QUEEN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
                 queenMoves ^= (1ull << capturePos);
                 capturePos = 63 - __builtin_clzll(queenMoves);
@@ -277,11 +281,14 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
         }
         else if(currentSquare & board->white.k){ // found a king
 
-            uint64_t kingMoves = basicKingMasks[square] & ~myBoard;
-            int capturePos = 63 - __builtin_clzll(kingMoves);
+            PieceBoard kingMoves = basicKingMasks[square] & ~myBoard;
+            SquareNum capturePos = 63 - __builtin_clzll(kingMoves);
             while(kingMoves){
-                int code = ((1ull << capturePos) & opBoard) ? 4 : 0;
-                *(moves + pos++) = buildMove(square, capturePos, code, 11);
+
+                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+                
+                moves[pos++] = buildMove(square, capturePos, code, WHITE_KING, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
                 kingMoves ^= (1ull << capturePos);
                 capturePos = 63 - __builtin_clzll(kingMoves);
@@ -294,7 +301,7 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
                 temp.whiteToMove = 0;
 
                 if(!isSquareAttacked(&temp, E1num) && !isSquareAttacked(&temp, F1num) && !isSquareAttacked(&temp, G1num)){
-                    *(moves + pos++) = buildMove(square, G1num, 2, 11);
+                    moves[pos++] = buildMove(square, G1num, KINGSIDE_CASTLE, WHITE_KING, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
                 }
 
             }
@@ -304,7 +311,7 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
                 temp.whiteToMove = 0;
 
                 if(!isSquareAttacked(&temp, E1num) && !isSquareAttacked(&temp, D1num) && !isSquareAttacked(&temp, C1num)){
-                    *(moves + pos++) = buildMove(square, C1num, 3, 11);
+                    moves[pos++] = buildMove(square, C1num, QUEENSIDE_CASTLE, WHITE_KING, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
                 }
             }
 
@@ -322,17 +329,17 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
 
 int generateMovesBlack(const BitBoard *board, Move *moves){
 
-    uint64_t opBoard = board->whitePieces;
-    uint64_t myBoard = board->blackPieces;
+    PieceBoard opBoard = board->whitePieces;
+    PieceBoard myBoard = board->blackPieces;
     // a board that contains all pieces
-    uint64_t wholeBoard = opBoard | myBoard;
+    PieceBoard wholeBoard = opBoard | myBoard;
 
     int pos = 0; // where in the movelist to put moves
 
 
-    uint64_t pieces = myBoard;
-    int square = __builtin_ctzll(pieces);
-    uint64_t currentSquare = 1ull << square;
+    PieceBoard pieces = myBoard;
+    SquareNum square = __builtin_ctzll(pieces);
+    Square currentSquare = 1ull << square;
     while(pieces){
 
         if(currentSquare & board->black.p){ // found a pawn
@@ -340,42 +347,46 @@ int generateMovesBlack(const BitBoard *board, Move *moves){
             if(!((currentSquare >> 8) & wholeBoard)){ // there is nothing stopping a single pawn push
                 if(square > A2num){ // no promotion
                     
-                    *(moves + pos++) = buildMove(square, (square - 8), 0, 0);
+                    moves[pos++] = buildMove(square, (square - 8), QUIET, BLACK_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
                     if(square > A6num && !((currentSquare >> 16) & wholeBoard)){ // generate the double pawn push
-                        *(moves + pos++) = buildMove(square, (square - 16), 1, 0);
+                        moves[pos++] = buildMove(square, (square - 16), DOUBLE_PAWN_PUSH, BLACK_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
                     }
 
                 }
                 else{ // promos
 
-                    *(moves + pos++) = buildMove(square, (square - 8), 8, 0);
+                    moves[pos++] = buildMove(square, (square - 8), KNIGHT_PROMO, BLACK_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
-                    *(moves + pos++) = buildMove(square, (square - 8), 9, 0);
+                    moves[pos++] = buildMove(square, (square - 8), BISHOP_PROMO, BLACK_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
-                    *(moves + pos++) = buildMove(square, (square - 8), 10, 0);
+                    moves[pos++] = buildMove(square, (square - 8), ROOK_PROMO, BLACK_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
-                    *(moves + pos++) = buildMove(square, (square - 8), 11, 0);
+                    moves[pos++] = buildMove(square, (square - 8), QUEEN_PROMO, BLACK_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
                 }
 
                 
             }
 
             // check if we can capture with the pawn
-            uint64_t pawnCaptures = basicPawnMasksBlack[square] & opBoard;
-            int capturePos = __builtin_ctzll(pawnCaptures);
+            PieceBoard pawnCaptures = basicPawnMasksBlack[square] & opBoard;
+            SquareNum capturePos = __builtin_ctzll(pawnCaptures);
+            Piece captured;
             while(pawnCaptures){
+
+                captured = whatPiece(board, 1ull << capturePos);
+
                 if(capturePos > A1num){
-                    *(moves + pos++) = buildMove(square, capturePos, 4, 0);
+                    moves[pos++] = buildMove(square, capturePos, CAPTURE, BLACK_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
                 }
                 else{ // promo captures
-                    *(moves + pos++) = buildMove(square, capturePos, 12, 0);
+                    moves[pos++] = buildMove(square, capturePos, KNIGHT_PROMO_CAPTURE, BLACK_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
-                    *(moves + pos++) = buildMove(square, capturePos, 13, 0);
+                    moves[pos++] = buildMove(square, capturePos, BISHOP_PROMO_CAPTURE, BLACK_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
-                    *(moves + pos++) = buildMove(square, capturePos, 14, 0);
+                    moves[pos++] = buildMove(square, capturePos, ROOK_PROMO_CAPTURE, BLACK_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
-                    *(moves + pos++) = buildMove(square, capturePos, 15, 0);
+                    moves[pos++] = buildMove(square, capturePos, QUEEN_PROMO_CAPTURE, BLACK_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
                 }
 
                 pawnCaptures ^= (1ull << capturePos);
@@ -383,19 +394,22 @@ int generateMovesBlack(const BitBoard *board, Move *moves){
             }
 
             // finally check enpassant captures
-            uint64_t enPassantCaps = basicPawnMasksBlack[square] & board->enPassant;
+            PieceBoard enPassantCaps = basicPawnMasksBlack[square] & board->enPassant;
             if(enPassantCaps){
-                *(moves + pos++) = buildMove(square, __builtin_ctzll(enPassantCaps), 5, 0);
+                moves[pos++] = buildMove(square, __builtin_ctzll(enPassantCaps), EN_PASSANT_CAPTURES, BLACK_PAWN, whatPiece(board, enPassantCaps), board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
             }
 
         }
         else if(currentSquare & board->black.n){ // found a knight
 
-            uint64_t knightMoves = basicKnightMasks[square] & ~myBoard;
-            int capturePos = __builtin_ctzll(knightMoves);
+            PieceBoard knightMoves = basicKnightMasks[square] & ~myBoard;
+            SquareNum capturePos = __builtin_ctzll(knightMoves);
             while(knightMoves){
-                int code = ((1ull << capturePos) & opBoard) ? 4 : 0;
-                *(moves + pos++) = buildMove(square, capturePos, code, 1);
+
+                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+                moves[pos++] = buildMove(square, capturePos, code, BLACK_KNIGHT, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
                 knightMoves ^= (1ull << capturePos);
                 capturePos = __builtin_ctzll(knightMoves);
@@ -404,11 +418,14 @@ int generateMovesBlack(const BitBoard *board, Move *moves){
         }
         else if(currentSquare & board->black.b){ // found a bishop
 
-            uint64_t bishopMoves = getBishopAttacks(square, wholeBoard) & ~myBoard;
-            int capturePos = __builtin_ctzll(bishopMoves);
+            PieceBoard bishopMoves = getBishopAttacks(square, wholeBoard) & ~myBoard;
+            SquareNum capturePos = __builtin_ctzll(bishopMoves);
             while(bishopMoves){
-                int code = ((1ull << capturePos) & opBoard) ? 4 : 0;
-                *(moves + pos++) = buildMove(square, capturePos, code, 2);
+
+                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+                moves[pos++] = buildMove(square, capturePos, code, BLACK_BISHOP, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
                 bishopMoves ^= (1ull << capturePos);
                 capturePos = __builtin_ctzll(bishopMoves);
@@ -417,11 +434,14 @@ int generateMovesBlack(const BitBoard *board, Move *moves){
         }
         else if(currentSquare & board->black.r){ // found a rook
 
-            uint64_t rookMoves = getRookAttacks(square, wholeBoard) & ~myBoard;
-            int capturePos = __builtin_ctzll(rookMoves);
+            PieceBoard rookMoves = getRookAttacks(square, wholeBoard) & ~myBoard;
+            SquareNum capturePos = __builtin_ctzll(rookMoves);
             while(rookMoves){
-                int code = ((1ull << capturePos) & opBoard) ? 4 : 0;
-                *(moves + pos++) = buildMove(square, capturePos, code, 3);
+
+                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+                moves[pos++] = buildMove(square, capturePos, code, BLACK_ROOK, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
                 rookMoves ^= (1ull << capturePos);
                 capturePos = __builtin_ctzll(rookMoves);
@@ -430,11 +450,14 @@ int generateMovesBlack(const BitBoard *board, Move *moves){
         }
         else if(currentSquare & board->black.q){ // found a queen
 
-            uint64_t queenMoves = (getBishopAttacks(square, wholeBoard) | getRookAttacks(square, wholeBoard)) & ~myBoard;
-            int capturePos = __builtin_ctzll(queenMoves);
+            PieceBoard queenMoves = (getBishopAttacks(square, wholeBoard) | getRookAttacks(square, wholeBoard)) & ~myBoard;
+            SquareNum capturePos = __builtin_ctzll(queenMoves);
             while(queenMoves){
-                int code = ((1ull << capturePos) & opBoard) ? 4 : 0;
-                *(moves + pos++) = buildMove(square, capturePos, code, 4);
+
+                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+                moves[pos++] = buildMove(square, capturePos, code, BLACK_QUEEN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
                 queenMoves ^= (1ull << capturePos);
                 capturePos = __builtin_ctzll(queenMoves);
@@ -443,11 +466,14 @@ int generateMovesBlack(const BitBoard *board, Move *moves){
         }
         else if(currentSquare & board->black.k){ // found a king
 
-            uint64_t kingMoves = basicKingMasks[square] & ~myBoard;
-            int capturePos = __builtin_ctzll(kingMoves);
+            PieceBoard kingMoves = basicKingMasks[square] & ~myBoard;
+            SquareNum capturePos = __builtin_ctzll(kingMoves);
             while(kingMoves){
-                int code = ((1ull << capturePos) & opBoard) ? 4 : 0;
-                *(moves + pos++) = buildMove(square, capturePos, code, 5);
+
+                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+                moves[pos++] = buildMove(square, capturePos, code, BLACK_KING, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
 
                 kingMoves ^= (1ull << capturePos);
                 capturePos = __builtin_ctzll(kingMoves);
@@ -460,7 +486,7 @@ int generateMovesBlack(const BitBoard *board, Move *moves){
                 temp.whiteToMove = 1;
 
                 if(!isSquareAttacked(&temp, E8num) && !isSquareAttacked(&temp, F8num) && !isSquareAttacked(&temp, G8num)){
-                    *(moves + pos++) = buildMove(square, G8num, 2, 5);
+                    moves[pos++] = buildMove(square, G8num, KINGSIDE_CASTLE, BLACK_KING, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
                 }
 
             }
@@ -470,7 +496,7 @@ int generateMovesBlack(const BitBoard *board, Move *moves){
                 temp.whiteToMove = 1;
 
                 if(!isSquareAttacked(&temp, E8num) && !isSquareAttacked(&temp, D8num) && !isSquareAttacked(&temp, C8num)){
-                    *(moves + pos++) = buildMove(square, C8num, 3, 5);
+                    moves[pos++] = buildMove(square, C8num, QUEENSIDE_CASTLE, BLACK_KING, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
                 }
             }
 

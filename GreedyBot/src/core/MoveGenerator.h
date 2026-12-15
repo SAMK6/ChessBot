@@ -49,6 +49,7 @@
         9 for white rook
         10 for white queen
         11 for white king
+        12 for NONE
     bits 24-27 are for previous castling rights:
         bit 24 for black queenside
         bit 25 for black kingside
@@ -66,29 +67,46 @@
 */
 
 
+typedef enum {
+    QUIET                = 0,
+    DOUBLE_PAWN_PUSH     = 1,
+    KINGSIDE_CASTLE      = 2,
+    QUEENSIDE_CASTLE     = 3,
+    CAPTURE              = 4,
+    EN_PASSANT_CAPTURES  = 5,
+    KNIGHT_PROMO         = 8,
+    BISHOP_PROMO         = 9,
+    ROOK_PROMO           = 10,
+    QUEEN_PROMO          = 11,
+    KNIGHT_PROMO_CAPTURE = 12,
+    BISHOP_PROMO_CAPTURE = 13,
+    ROOK_PROMO_CAPTURE   = 14,
+    QUEEN_PROMO_CAPTURE  = 15
+} MoveFlag;
+
 
 
 typedef uint64_t Move;
 
 // gonna define masks to get specific parts of the move object
-#define startMask      (Move)0x00000000003F // first 6 bits (0-5)
-#define endMask        (Move)0x000000000FC0 // second 6 bits (6-11)
-#define promoPieceMask (Move)0x000000003000 // bits 12 and 13
-#define isCaptureMask  (Move)0x000000004000 // bit 14
-#define isPromoMask    (Move)0x000000008000 // bit 15
-#define miscMask       (Move)0x00000000F000 // bits 12-15
-#define pieceMask      (Move)0x0000000F0000 // bits 16-19
-#define capPieceMask   (Move)0x000000F00000 // bits 20-23
-#define castlingMask   (Move)0x00000F000000 // bits 24-27
-#define enPassantMask  (Move)0x0003F0000000 // bits 28-33
-#define halfMoveMask   (Move)0x03FC00000000 // bits 34-41
+#define startMask      (Move)0x000000000003F // first 6 bits (0-5)
+#define endMask        (Move)0x0000000000FC0 // second 6 bits (6-11)
+#define promoPieceMask (Move)0x0000000003000 // bits 12 and 13
+#define isCaptureMask  (Move)0x0000000004000 // bit 14
+#define isPromoMask    (Move)0x0000000008000 // bit 15
+#define miscMask       (Move)0x000000000F000 // bits 12-15
+#define pieceMask      (Move)0x00000000F0000 // bits 16-19
+#define capPieceMask   (Move)0x0000000F00000 // bits 20-23
+#define castlingMask   (Move)0x000000F000000 // bits 24-27
+#define enPassantMask  (Move)0x00003F0000000 // bits 28-33
+#define halfMoveMask   (Move)0x3FFFC00000000 // bits 34-49
 
 // define masks used to move the rooks during castling moves
 // NOT USED AS MASKS TO CHECK CASTLING RIGHTS
-#define whiteKingsideCastle 5ull
-#define whiteQueensideCastle 144ull
-#define blackKingsideCastle 360287970189639680ull
-#define blackQueensideCastle 10376293541461622784ull
+#define whiteKingsideCastle  (PieceBoard)0x0000000000000005
+#define whiteQueensideCastle (PieceBoard)0x0000000000000090
+#define blackKingsideCastle  (PieceBoard)0x0500000000000000
+#define blackQueensideCastle (PieceBoard)0x9000000000000000
 
 void makeMove(BitBoard*, const Move); // makes a move and puts it into the memory at the pointer
 int generateMovesBlack(const BitBoard*, Move*);

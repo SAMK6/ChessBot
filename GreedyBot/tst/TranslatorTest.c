@@ -119,7 +119,7 @@ int main(int argc, char** argv){
 
                 if(tempMove != moves[i]){
                     wrong++;
-                    printf("Error with FEN: %s. Move: %u\nProduced: %u, and %s\n\n", fen, moves[i], tempMove, UCImove);
+                    printf("Error with FEN: %s. Move: %lu\nProduced: %lu, and %s\n\n", fen, moves[i], tempMove, UCImove);
                 }
 
 
