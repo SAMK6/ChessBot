@@ -13,22 +13,6 @@
 
 */
 
-// builds a move from pieces of the move as specified by the move typedef and comment in MoveGenerator.h
-static inline Move buildMove(const SquareNum from, const SquareNum to, const uint8_t code, const Piece piece, const Piece capPiece, const uint8_t castling, const SquareNum enPassant, const uint16_t halfMoves){
-
-    return ((Move)from | ((Move)to << 6) | ((Move)code << 12) | ((Move)piece << 16) | ((Move)capPiece << 20) | ((Move)castling << 24) | ((Move)enPassant << 28) | ((Move)halfMoves << 34));
-
-}
-
-
-// tells you what piece is on a square, returns the piece code from MovGenerator.h comment
-// square should have popcount == 1
-static inline int whatPiece(const BitBoard* board, const Square square){
-
-    return (!!(*((PieceBoard*)board + 0) & square) * 0) | (!!(*((PieceBoard*)board + 1) & square) * 1) | (!!(*((PieceBoard*)board + 2) & square) * 2) | (!!(*((PieceBoard*)board + 3) & square) * 3) | (!!(*((PieceBoard*)board + 4) & square) * 4) | (!!(*((PieceBoard*)board + 5) & square) * 5) | (!!(*((PieceBoard*)board + 6) & square) | 6) | (!!(*((PieceBoard*)board + 7) & square) * 7) | (!!(*((PieceBoard*)board + 8) & square) * 8) | (!!(*((PieceBoard*)board + 9) & square) * 9) | (!!(*((PieceBoard*)board + 10) & square) * 10) | (!!(*((PieceBoard*)board + 11) & square) * 11);
-
-}
-
 
 
 void makeMove(BitBoard *board, const Move move){
@@ -42,9 +26,7 @@ void makeMove(BitBoard *board, const Move move){
     uint32_t misc = (move & miscMask) >> 12;
     Piece movedPiece = (move & pieceMask) >> 16;
     Piece capturedPiece = (move & capPieceMask) >> 20;
-    uint8_t castlingRights = (move & castlingMask) >> 24;
-    Square enPassantSquare = (move & enPassantMask) >> 28;
-    uint16_t halfMoveCount = (move & halfMoveMask) >> 34;
+
 
     // pointer tricks that depend on the bitboard structure but reduce control flow
     // please forgive me for these sins
@@ -95,7 +77,7 @@ void makeMove(BitBoard *board, const Move move){
     board->moves += (uint16_t)!board->whiteToMove; // if it was black that just moved we update the move counter
 
     // update the halfmove clock according to if the move was a pawn move capture or neither
-    board->halfMoves = (movedPiece == BLACK_PAWN || movedPiece == WHITE_PAWN || isCapture) ? 0 : halfMoveCount + 1;
+    board->halfMoves = (movedPiece == BLACK_PAWN || movedPiece == WHITE_PAWN || isCapture) ? 0 : board->halfMoves + 1;
 
     // update the en passant square if it was a double pawn push
     board->enPassant = (misc == (uint16_t)1) ? (board->whiteToMove ? endSquare >> 8 : endSquare << 8) : 0ull;
@@ -211,7 +193,7 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
             // finally check enpassant captures
             PieceBoard enPassantCaps = basicPawnMasksWhite[square] & board->enPassant;
             if(enPassantCaps){
-                moves[pos++] = buildMove(square, __builtin_ctzll(enPassantCaps), EN_PASSANT_CAPTURES, WHITE_PAWN, whatPiece(board, enPassantCaps), board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
+                moves[pos++] = buildMove(square, __builtin_ctzll(enPassantCaps), EN_PASSANT_CAPTURE, WHITE_PAWN, whatPiece(board, enPassantCaps >> 8), board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
             }
 
         }
@@ -396,7 +378,7 @@ int generateMovesBlack(const BitBoard *board, Move *moves){
             // finally check enpassant captures
             PieceBoard enPassantCaps = basicPawnMasksBlack[square] & board->enPassant;
             if(enPassantCaps){
-                moves[pos++] = buildMove(square, __builtin_ctzll(enPassantCaps), EN_PASSANT_CAPTURES, BLACK_PAWN, whatPiece(board, enPassantCaps), board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
+                moves[pos++] = buildMove(square, __builtin_ctzll(enPassantCaps), EN_PASSANT_CAPTURE, BLACK_PAWN, whatPiece(board, enPassantCaps << 8), board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
             }
 
         }

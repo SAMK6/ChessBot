@@ -55,6 +55,51 @@ int main(){
 
     printBoard(board);
 
+    Move moves[256];
+
+    int numMoves = generateMovesBlack(&board, moves);
+
+    BitBoard tempBoard;
+    Move tempMove;
+    int count = 0, wrong = 0;
+    char UCImove[6];
+
+
+    for(int i = 0; i < numMoves; i++){
+
+        // first we check if this is a valid move
+        tempBoard = board;
+        makeMove(&tempBoard, moves[i]);
+        uint64_t king =  tempBoard.whiteToMove ? tempBoard.black.k : tempBoard.white.k;
+        uint8_t kingPos = __builtin_ctzll(king);
+
+        if(!isSquareAttacked(&(tempBoard), kingPos)){
+
+            count++;
+
+            moveToUCI(moves[i], UCImove);
+
+            tempMove = uciToMove(&board, UCImove);
+
+            if(tempMove != moves[i]){
+                wrong++;
+                printf("Error with FEN: %s. Move: %lu\nProduced: %lu, and %s\n\n", fen, moves[i], tempMove, UCImove);
+
+                printBits64(moves[i]);
+                printBits64(tempMove);
+
+                printf("\n");
+
+            }
+
+
+        }
+
+
+    }
+
+    printBoard(board);
+
     debugPrintBitBoard(board);
 
     char* valid = validBitBoard(board) ? "valid" : "invalid";
@@ -68,17 +113,25 @@ int main(){
     printf("%s\n%s\n%d\n\n", myFen, fen, strcmp(myFen, fen));
 
     printf("startMask: ");
-    printBits32(startMask);
+    printBits64(startMask);
     printf("endMask: ");
-    printBits32(endMask);
+    printBits64(endMask);
     printf("captureMask: ");
-    printBits32(isCaptureMask);
+    printBits64(isCaptureMask);
     printf("promoMask: ");
-    printBits32(isPromoMask);
+    printBits64(isPromoMask);
     printf("miscMask: ");
-    printBits32(miscMask);
+    printBits64(miscMask);
     printf("pieceMask: ");
-    printBits32(pieceMask);
+    printBits64(pieceMask);
+    printf("capPieceMask: ");
+    printBits64(capPieceMask);
+    printf("castlingMask: ");
+    printBits64(castlingMask);
+    printf("enPassantMask: ");
+    printBits64(enPassantMask);
+    printf("halfMoveMask: ");
+    printBits64(halfMoveMask);
     printf("white Kingside castle\n");
     printBitBoard64(whiteKingsideCastle);
     printf("white queenside castle\n");

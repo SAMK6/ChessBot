@@ -537,13 +537,13 @@ Move uciToMove(BitBoard* board, const char* move){
     uint16_t toFile = 7 - (move[2] - 'a');
     uint16_t toRank = (move[3] - '1');
 
-    uint16_t fromSquare = fromFile + fromRank * 8;
-    uint16_t toSquare = toFile + toRank * 8;
+    SquareNum fromSquare = fromFile + fromRank * 8;
+    SquareNum toSquare = toFile + toRank * 8;
 
-    uint16_t piece;
+    Piece piece;
     RawBoard *friendlyPieces = ((RawBoard*)board + board->whiteToMove);
     RawBoard *enemyPieces = ((RawBoard*)board + !board->whiteToMove);
-    uint64_t fromSquarePosition = 1ull << fromSquare;
+    Square fromSquarePosition = 1ull << fromSquare;
 
     // figure out which piece is moving
     if(friendlyPieces->p & fromSquarePosition){
@@ -565,30 +565,30 @@ Move uciToMove(BitBoard* board, const char* move){
         piece = 5 + 6 * board->whiteToMove;
     }
 
-    uint16_t code = 0;
+    MoveFlag code = 0;
 
     switch(piece){
         case 0: // black pawn
 
             if(toSquare == fromSquare - 16){
-                code = 1;
+                code = DOUBLE_PAWN_PUSH;
             }
             else if((1ull << toSquare) & board->enPassant){
-                code = 5;
+                code = EN_PASSANT_CAPTURE;
             }
             else if(move[4] != '\0'){
                 switch(move[4]){
                     case 'n':
-                        code = 8;
+                        code = KNIGHT_PROMO;
                         break;
                     case 'b':
-                        code = 9;
+                        code = BISHOP_PROMO;
                         break;
                     case 'r':
-                        code = 10;
+                        code = ROOK_PROMO;
                         break;
                     case 'q':
-                        code = 11;
+                        code = QUEEN_PROMO;
                         break;
                 }
             }
@@ -597,24 +597,24 @@ Move uciToMove(BitBoard* board, const char* move){
         case 6: // white pawn
 
             if(toSquare == fromSquare + 16){
-                code = 1;
+                code = DOUBLE_PAWN_PUSH;
             }
             else if((1ull << toSquare) & board->enPassant){
-                code = 5;
+                code = EN_PASSANT_CAPTURE;
             }
             else if(move[4] != '\0'){
                 switch(move[4]){
                     case 'n':
-                        code = 8;
+                        code = KNIGHT_PROMO;
                         break;
                     case 'b':
-                        code = 9;
+                        code = BISHOP_PROMO;
                         break;
                     case 'r':
-                        code = 10;
+                        code = ROOK_PROMO;
                         break;
                     case 'q':
-                        code = 11;
+                        code = QUEEN_PROMO;
                         break;
                 }
             }
@@ -623,20 +623,20 @@ Move uciToMove(BitBoard* board, const char* move){
         case 5: // black king
 
             if(toSquare == fromSquare + 2){
-                code = 3;
+                code = QUEENSIDE_CASTLE;
             }
             else if(toSquare == fromSquare - 2){
-                code = 2;
+                code = KINGSIDE_CASTLE;
             }
 
             break;
         case 11: // white king
 
             if(toSquare == fromSquare + 2){
-                code = 3;
+                code = QUEENSIDE_CASTLE;
             }
             else if(toSquare == fromSquare - 2){
-                code = 2;
+                code = KINGSIDE_CASTLE;
             }
 
             break;
@@ -649,9 +649,26 @@ Move uciToMove(BitBoard* board, const char* move){
 
     uint64_t opBoard = enemyPieces->p | enemyPieces->n | enemyPieces->b | enemyPieces->r | enemyPieces->q;
 
-    if(opBoard & (1ull << toSquare)) code += 4;
+    PieceBoard capSquare = opBoard & (1ull << toSquare);
 
-    return ((Move)fromSquare | ((Move)toSquare << 6) | ((Move)code << 12) | ((Move)piece << 16));
+    Piece capturedPiece = NONE;
+
+    if(code == EN_PASSANT_CAPTURE){
+
+        capSquare = opBoard & (1ull << (board->whiteToMove ? toSquare - 8 : toSquare + 8));
+
+        capturedPiece = whatPiece(board, capSquare);
+
+
+    }
+    else if(capSquare){
+
+        code += CAPTURE;
+
+        capturedPiece = whatPiece(board, capSquare);
+    }
+
+    return buildMove(fromSquare, toSquare, code, piece, capturedPiece, board->castling, board->enPassant ? __builtin_ctzll(board->enPassant) : 0, board->halfMoves);
 
 
 }

@@ -10,9 +10,7 @@ int main(int argc, char** argv){
 
     char inputFEN[300], ourFEN[300], movedFEN[300];
 
-    uint32_t move;
-
-    size_t offset;
+    Move move;
 
     BitBoard inputBoard, movedBoard;
 
@@ -40,7 +38,7 @@ int main(int argc, char** argv){
         inputFEN[strlen(inputFEN) - 1] = '\0';
 
         // Read the second line, expecting an integer followed by whitespace and then a char
-        if (fscanf(fp, "%u\n", &move) != 1) {
+        if (fscanf(fp, "%lu\n", &move) != 1) {
             break;
         }
 
@@ -63,7 +61,9 @@ int main(int argc, char** argv){
 
         if(strcmp(ourFEN, movedFEN) || !validBitBoard(movedBoard)){
 
-            printf("Error with starting fen: %s\nmove: %hu\nproduced:                %s\nshould have been:        %s\n\n", inputFEN, move, ourFEN, movedFEN);
+            printf("Error with starting fen: %s\nmove: ", inputFEN);
+            printBits64(move);
+            printf("produced:                %s\nshould have been:        %s\n\n", ourFEN, movedFEN);
             wrong ++;
 
         }

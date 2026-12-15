@@ -1,138 +1,112 @@
-import chess.pgn
+import chess
 import random
 import sys
+
 
 def square_translator(square):
     file = 7 - chess.square_file(square)
     rank = chess.square_rank(square)
-
     return file + (8 * rank)
+
+
+def piece_code(piece):
+    # black pieces are 0-5, white are 6-11, in the order p, n, b, r, q, k
+    # python-chess piece types are PAWN=1 ... KING=6
+    return (6 if piece.color == chess.WHITE else 0) + (piece.piece_type - 1)
+
 
 def classify_move(board, move):
 
-    # Check for quiet moves (non-capture, non-promotion, non-special)
     if board.is_castling(move):
-        if board.is_kingside_castling(move):
-            return 2  # Kingside castle
-        else:
-            return 3  # Queenside castle
+        return 2 if board.is_kingside_castling(move) else 3
 
     if board.is_en_passant(move):
-        return 5  # En passant capture
+        return 5
 
     if move.promotion:
-        # Promotion moves
-        if board.is_capture(move):
-            # Promotion captures
-            if move.promotion == chess.KNIGHT:
-                return 12  # Knight promotion-capture
-            elif move.promotion == chess.BISHOP:
-                return 13  # Bishop promotion-capture
-            elif move.promotion == chess.ROOK:
-                return 14  # Rook promotion-capture
-            elif move.promotion == chess.QUEEN:
-                return 15  # Queen promotion-capture
-        else:
-            # Regular promotions
-            if move.promotion == chess.KNIGHT:
-                return 8  # Knight promotion
-            elif move.promotion == chess.BISHOP:
-                return 9  # Bishop promotion
-            elif move.promotion == chess.ROOK:
-                return 10  # Rook promotion
-            elif move.promotion == chess.QUEEN:
-                return 11  # Queen promotion
+        promo_offset = {chess.KNIGHT: 0, chess.BISHOP: 1, chess.ROOK: 2, chess.QUEEN: 3}[move.promotion]
+        return (12 if board.is_capture(move) else 8) + promo_offset
 
     if board.is_capture(move):
-        return 4  # Capture
+        return 4
 
-    # Check for double pawn push
     if board.piece_at(move.from_square).piece_type == chess.PAWN:
-        from_row = chess.square_rank(move.from_square)
-        to_row = chess.square_rank(move.to_square)
-        if abs(to_row - from_row) == 2:
-            return 1  # Double pawn push
-
-    return 0  # Quiet move
-
-def get_moved_piece(board, move):
-
-    piece = board.piece_at(move.from_square)
-
-    if piece.color == chess.BLACK:
-        if piece.piece_type == chess.PAWN:
-            return 0
-        elif piece.piece_type == chess.KNIGHT:
+        if abs(chess.square_rank(move.to_square) - chess.square_rank(move.from_square)) == 2:
             return 1
-        elif piece.piece_type == chess.BISHOP:
-            return 2
-        elif piece.piece_type == chess.ROOK:
-            return 3
-        elif piece.piece_type == chess.QUEEN:
-            return 4
-        elif piece.piece_type == chess.KING:
-            return 5
-    elif piece.color == chess.WHITE:
-        if piece.piece_type == chess.PAWN:
-            return 6
-        elif piece.piece_type == chess.KNIGHT:
-            return 7
-        elif piece.piece_type == chess.BISHOP:
-            return 8
-        elif piece.piece_type == chess.ROOK:
-            return 9
-        elif piece.piece_type == chess.QUEEN:
-            return 10
-        elif piece.piece_type == chess.KING:
-            return 11
 
-    return None
+    return 0
+
+
+def get_captured_piece(board, move):
+    if board.is_en_passant(move):
+        # the captured pawn is always the enemy pawn
+        return 0 if board.turn == chess.WHITE else 6
+    captured = board.piece_at(move.to_square)
+    return 12 if captured is None else piece_code(captured)  # 12 = NONE
+
+
+def get_castling_bits(board):
+    # same layout as the BitBoard castling field:
+    # bit 3 white kingside, bit 2 white queenside, bit 1 black kingside, bit 0 black queenside
+    return (
+        (board.has_kingside_castling_rights(chess.WHITE) << 3)
+        | (board.has_queenside_castling_rights(chess.WHITE) << 2)
+        | (board.has_kingside_castling_rights(chess.BLACK) << 1)
+        | (board.has_queenside_castling_rights(chess.BLACK) << 0)
+    )
+
+
+def get_en_passant_square(board):
+    # square number of the previous en passant square, 0 if there was none
+    if board.ep_square is None:
+        return 0
+    return square_translator(board.ep_square)
+
+
+def encode_move(board, move):
+    from_sq = square_translator(move.from_square)
+    to_sq = square_translator(move.to_square)
+    misc = classify_move(board, move)
+    piece = piece_code(board.piece_at(move.from_square))
+    captured = get_captured_piece(board, move)
+    castling = get_castling_bits(board)
+    ep = get_en_passant_square(board)
+    halfmove = board.halfmove_clock
+
+    return (
+        from_sq
+        | (to_sq << 6)
+        | (misc << 12)
+        | (piece << 16)
+        | (captured << 20)
+        | (castling << 24)
+        | (ep << 28)
+        | (halfmove << 34)
+    )
 
 
 if len(sys.argv) < 2:
     print("No parameter was passed!")
-    exit
-else:
-    input_file = sys.argv[1]
+    sys.exit(1)
+
+input_file = sys.argv[1]
 
 with open(input_file) as f:
     for line in f:
 
-        # strip the bad stuff off the FENs
-        FEN = line.strip('\ufeff')
-        FEN = FEN.strip('\n')
+        FEN = line.strip('\ufeff').strip('\n')
 
-        # set the board state
         board = chess.Board()
         board.set_fen(FEN)
 
-        # unwrap the moves generator
-        moves = [i for i in board.legal_moves]
-        
-        # choose a random move
-        if(len(moves) == 0):
+        moves = list(board.legal_moves)
+        if len(moves) == 0:
             continue
-        else:
-            move = random.choice(moves)
-            
-        
+
+        move = random.choice(moves)
+
         print(FEN)
-
-        # calculate the move code
-        fromSquare = square_translator(move.from_square)
-        toSquare = square_translator(move.to_square)
-        misc = classify_move(board, move)
-        piece = get_moved_piece(board, move)
-
-        moveCode = fromSquare + toSquare * pow(2,6) + misc * pow(2,12) + piece * pow(2, 16)
-
-        
-
-        #print(fromSquare, toSquare, misc)
-        print(moveCode)
+        print(encode_move(board, move))
 
         board.push(move)
-        newFEN = board.fen(en_passant='fen')
-        print(newFEN)
-        # print()
-            
+        print(board.fen(en_passant='fen'))
