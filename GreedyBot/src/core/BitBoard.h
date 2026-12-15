@@ -210,11 +210,11 @@ typedef struct BitBoard{
 
 } BitBoard;
 
-int isSquareAttacked(BitBoard *, uint8_t);
+int isSquareAttacked(const BitBoard *, const uint8_t);
 
 // there are a few basic and easy checks we can do to increase confidence the bitboard is good
 // it should be noted that passing this check does NOT garuntee a valid board, only that it passed this sanity check
-int validBitBoard(BitBoard);
+int validBitBoard(const BitBoard);
 
 // functions for debug printing
 void printBits8(uint8_t);

@@ -25,7 +25,7 @@ static inline Move buildMove(int from, int to, int code, int piece){
 // square should have popcount == 1
 static inline int whatPiece(BitBoard* board, uint64_t square){
 
-    return (!!(*((uint64_t*)board + 0) & square) * 0) + (!!(*((uint64_t*)board + 1) & square) * 1) + (!!(*((uint64_t*)board + 2) & square) * 2) + (!!(*((uint64_t*)board + 3) & square) * 3) + (!!(*((uint64_t*)board + 4) & square) * 4) + (!!(*((uint64_t*)board + 5) & square) * 5) + (!!(*((uint64_t*)board + 6) & square) * 6) + (!!(*((uint64_t*)board + 7) & square) * 7) + (!!(*((uint64_t*)board + 8) & square) * 8) + (!!(*((uint64_t*)board + 9) & square) * 9) + (!!(*((uint64_t*)board + 10) & square) * 10) + (!!(*((uint64_t*)board + 11) & square) * 11);
+    return (!!(*((uint64_t*)board + 0) & square) * 0) | (!!(*((uint64_t*)board + 1) & square) * 1) | (!!(*((uint64_t*)board + 2) & square) * 2) | (!!(*((uint64_t*)board + 3) & square) * 3) | (!!(*((uint64_t*)board + 4) & square) * 4) | (!!(*((uint64_t*)board + 5) & square) * 5) | (!!(*((uint64_t*)board + 6) & square) | 6) | (!!(*((uint64_t*)board + 7) & square) * 7) | (!!(*((uint64_t*)board + 8) & square) * 8) | (!!(*((uint64_t*)board + 9) & square) * 9) | (!!(*((uint64_t*)board + 10) & square) * 10) | (!!(*((uint64_t*)board + 11) & square) * 11);
 
 }
 
@@ -50,8 +50,8 @@ void makeMove(BitBoard *board, const Move move){
 
     uint64_t *friendlyBoard = (&(board->blackPieces) + board->whiteToMove);
 
-
-    if(isCapture){ // if the move is a capture we have to remove the enemy piece from the square
+    // if the move is a capture we have to remove the enemy piece from the square
+    if(isCapture){
         
         uint64_t capSquare;
 

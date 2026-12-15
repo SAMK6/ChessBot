@@ -4,7 +4,7 @@
 #include "Magics.h"
 
 
-int validBitBoard(BitBoard board){ // this function is now a full check but rather some general sanity checks
+int validBitBoard(const BitBoard board){ // this function is now a full check but rather some general sanity checks
 
     // first check is since there cannot be two peices on one squre the bitwise and of all the piece boards should be 0
     uint64_t check = board.white.k & board.white.q & board.white.r & board.white.b & board.white.n & board.white.p & board.black.k & board.black.q & board.black.r & board.black.b & board.black.n & board.black.p;
@@ -77,7 +77,7 @@ int validBitBoard(BitBoard board){ // this function is now a full check but rath
 }
 
 // function that checks if square can be attacked by the player whose turn it is
-int isSquareAttacked(BitBoard *board, uint8_t square){
+int isSquareAttacked(const BitBoard *board, uint8_t square){
 
     RawBoard *friendlyPieces = ((RawBoard*)board + board->whiteToMove);
     
