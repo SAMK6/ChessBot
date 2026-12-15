@@ -45,6 +45,12 @@ int main(int argc, char **argv){
 
     uint64_t perftRes = perft(&board, depth);
 
+    uint64_t correct[9] = {20ull, 400ull, 8902ull, 197281ull, 4865609ull, 119060324ull, 3195901860ull, 84998978956ull, 2439530234167ull};
+
+    if(perftRes != correct[depth - 1]){
+        printf("Wrong result, should have been: %lu", correct[depth - 1]);
+    }
+
     printf("\nSearched %lu nodes in perft %d test from the starting position\n", perftRes, depth);
 
 }
