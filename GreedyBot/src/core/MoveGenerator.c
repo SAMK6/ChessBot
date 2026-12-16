@@ -13,37 +13,40 @@
 
 */
 
+// Castling rights to keep when a move starts or ends on each square.
+// Bits: 8 = white kingside, 4 = white queenside,
+//       2 = black kingside, 1 = black queenside
+static const uint8_t castleKeep[64] = {
+//   H   G   F   E   D   C   B   A
+     7, 15, 15,  3, 15, 15, 15, 11,  // rank 1
+    15, 15, 15, 15, 15, 15, 15, 15,  // rank 2
+    15, 15, 15, 15, 15, 15, 15, 15,  // rank 3
+    15, 15, 15, 15, 15, 15, 15, 15,  // rank 4
+    15, 15, 15, 15, 15, 15, 15, 15,  // rank 5
+    15, 15, 15, 15, 15, 15, 15, 15,  // rank 6
+    15, 15, 15, 15, 15, 15, 15, 15,  // rank 7
+    13, 15, 15, 12, 15, 15, 15, 14   // rank 8
+};
+
 void makeMove(BitBoard *board, const Move move){
 
-    RawBoard *friendlyPieces, *enemyPieces;
-
+    
     // break the move down into its parts
-    Square startSquare = 1ull << (move & startMask);
-    Square endSquare = 1ull << ((move & endMask) >> 6);
-    uint32_t isCapture = move & isCaptureMask;
-    uint32_t misc = (move & miscMask) >> 12;
-    Piece movedPiece = (move & pieceMask) >> 16;
-    Piece capturedPiece = (move & capPieceMask) >> 20;
+    const Square startSquare = 1ull << (move & startMask);
+    const Square endSquare = 1ull << ((move & endMask) >> 6);
+    const Piece movedPiece = (move & pieceMask) >> 16;
+    const Piece capturedPiece = (move & capPieceMask) >> 20;
+    const int whitesTurn = board->whiteToMove;
 
 
     // pointer tricks that depend on the bitboard structure but reduce control flow
     // please forgive me for these sins
     PieceBoard *movedPieceBoard = ((PieceBoard*)board + movedPiece);
-    friendlyPieces = ((RawBoard*)board + board->whiteToMove);
-    enemyPieces = ((RawBoard*)board + !board->whiteToMove);
+    PieceBoard *capturedPieceBoard = ((PieceBoard*)board + capturedPiece);
+    RawBoard *friendlyPieces = ((RawBoard*)board + whitesTurn);
+    PieceBoard *friendlyBoard = (&(board->blackPieces) + whitesTurn);
+    PieceBoard *enemyPieces = (&(board->blackPieces) + !whitesTurn);
 
-    PieceBoard *friendlyBoard = (&(board->blackPieces) + board->whiteToMove);
-
-    // if the move is a capture we have to remove the enemy piece from the square
-    if(isCapture){
-        
-        Square capSquare = (misc == (uint16_t)5) ? (board->whiteToMove ? endSquare >> 8 : endSquare << 8) : endSquare;
-
-        *((PieceBoard*)board + capturedPiece) ^= capSquare;
-
-        *(&board->blackPieces + !board->whiteToMove) ^= capSquare;
-
-    }
 
     // the move mask has a 1 on the start and end square and 0s everywhere else, 
     // so XORing it with the bitboard of the moved piece toggels off the start bit where the piece started 
@@ -51,54 +54,142 @@ void makeMove(BitBoard *board, const Move move){
     *movedPieceBoard ^= startSquare | endSquare;
     *friendlyBoard ^= startSquare | endSquare;
 
-    // now if the move was a castling move we have to also move the appropriate rook
-    // use the predefined masks for this since there are only 4 castling moves
-    if(misc == (uint16_t)2){ // kingside castle
-        friendlyPieces->r ^= board->whiteToMove ? whiteKingsideCastle : blackKingsideCastle;
-        *friendlyBoard ^= board->whiteToMove ? whiteKingsideCastle : blackKingsideCastle;
-    }
-    else if(misc == (uint16_t)3){ // queenside castle
-        friendlyPieces->r ^= board->whiteToMove ? whiteQueensideCastle : blackQueensideCastle;
-        *friendlyBoard ^= board->whiteToMove ? whiteQueensideCastle : blackQueensideCastle;
-    }
+    // reset the enpassant square as it will get updated later if this was a double pawn push
+    board->enPassant = 0ull;
 
-
-
-    if(move & isPromoMask){ // if the move is a promo we have to add a new piece and remove the pawn from the end of the board
-        
-        *movedPieceBoard &= ~endSquare; // first remove the pawn
-        *((PieceBoard*)friendlyPieces + 1 + ((move & promoPieceMask) >> 12)) |= endSquare; // now add the promoted piece (another sin)
-
-    }
+    // update castling rights if a move started or ended on a relevant castling square
+    board->castling &= castleKeep[(move & startMask)] & castleKeep[((move & endMask) >> 6)];
 
     // update the other data starting with move counter
-    board->moves += (uint16_t)!board->whiteToMove; // if it was black that just moved we update the move counter
+    board->moves += (uint16_t)!whitesTurn; // if it was black that just moved we update the move counter
 
     // update the halfmove clock according to if the move was a pawn move capture or neither
-    board->halfMoves = (movedPiece == BLACK_PAWN || movedPiece == WHITE_PAWN || isCapture) ? 0 : board->halfMoves + 1;
+    board->halfMoves = (movedPiece == BLACK_PAWN || movedPiece == WHITE_PAWN || (move & isCaptureMask)) ? 0 : board->halfMoves + 1;
 
-    // update the en passant square if it was a double pawn push
-    board->enPassant = (misc == (uint16_t)1) ? (board->whiteToMove ? endSquare >> 8 : endSquare << 8) : 0ull;
-
-    // update castling rights and kingpos if king moved
-    if(*movedPieceBoard == friendlyPieces->k){
-        board->castling &= ~(board->whiteToMove ? (uint8_t)12 : (uint8_t)3);
-        *(&board->blackKingPos + board->whiteToMove) = __builtin_ctzll(friendlyPieces->k);
-    }
-    
-    if(!(board->white.r & H1)) board->castling &= ~((uint8_t)8);
-    if(!(board->white.r & A1)) board->castling &= ~((uint8_t)4);
-    if(!(board->black.r & H8)) board->castling &= ~((uint8_t)2);
-    if(!(board->black.r & A8)) board->castling &= ~((uint8_t)1);
-
-    
     // finally we switch the player to move
     board->whiteToMove = !board->whiteToMove;
 
 
+    // now handle special moves
+    switch ((move & miscMask) >> 12){
+    case DOUBLE_PAWN_PUSH:
+        board->enPassant = whitesTurn ? endSquare >> 8 : endSquare << 8;
+        break;
+    case KINGSIDE_CASTLE:
+        friendlyPieces->r ^= whitesTurn ? whiteKingsideCastle : blackKingsideCastle;
+        *friendlyBoard ^= whitesTurn ? whiteKingsideCastle : blackKingsideCastle;
+        break;
+    case QUEENSIDE_CASTLE:
+        friendlyPieces->r ^= whitesTurn ? whiteQueensideCastle : blackQueensideCastle;
+        *friendlyBoard ^= whitesTurn ? whiteQueensideCastle : blackQueensideCastle;
+        break;
+    case EN_PASSANT_CAPTURE:
+        *capturedPieceBoard ^= (whitesTurn ? endSquare >> 8 : endSquare << 8);
+        *enemyPieces ^= (whitesTurn ? endSquare >> 8 : endSquare << 8);
+        break;
+    default:
+        break;
+    }
+
+    // remove the captured piece in the non enpassant case
+    if ((move & isCaptureMask) && (((move & miscMask) >> 12) != EN_PASSANT_CAPTURE)) {
+        *capturedPieceBoard ^= endSquare;
+        *enemyPieces ^= endSquare;
+    }
+
+    // swap the pawn for the promo piece if its a promotion
+    if (move & isPromoMask) {
+        *movedPieceBoard ^= endSquare;
+        *((PieceBoard*)friendlyPieces + 1 + ((move & promoPieceMask) >> 12)) ^= endSquare;
+    }
+
     return;
 
 }
+
+void unmakeMove(BitBoard* board, const Move move){
+
+    
+    // break the move down into its parts
+    const Square startSquare = 1ull << (move & startMask);
+    const Square endSquare = 1ull << ((move & endMask) >> 6);
+    const uint8_t misc = (move & miscMask) >> 12;
+    const Piece movedPiece = (move & pieceMask) >> 16;
+    const Piece capturedPiece = (move & capPieceMask) >> 20;
+    const uint8_t previousCastling = (move & castlingMask) >> 24;
+    const Square previousEnPassant = (1ull << ((move & enPassantMask) >> 28)) & ~1ull;
+    const uint16_t previousHalfMoves = (move & halfMoveMask) >> 34;
+    const int whitesTurn = !board->whiteToMove; // this is to represent whos turn it was before the move we are undoing was played
+
+
+
+    // pointer tricks that depend on the bitboard structure but reduce control flow
+    // please forgive me for these sins
+    PieceBoard *movedPieceBoard = ((PieceBoard*)board + movedPiece);
+    PieceBoard *capturedPieceBoard = ((PieceBoard*)board + capturedPiece);
+    RawBoard *friendlyPieces = ((RawBoard*)board + whitesTurn);
+    PieceBoard *friendlyBoard = (&(board->blackPieces) + whitesTurn);
+    PieceBoard *enemyPieces = (&(board->blackPieces) + !whitesTurn);
+
+
+    // the move mask has a 1 on the start and end square and 0s everywhere else, 
+    // so XORing it with the bitboard of the moved piece toggels off the start bit where the piece started 
+    // and toggles on the end square where the piece ends
+    *movedPieceBoard ^= startSquare | endSquare;
+    *friendlyBoard ^= startSquare | endSquare;
+
+    // reset the enpassant square as it will get updated later if this was a double pawn push
+    board->enPassant = previousEnPassant;
+
+    // update castling rights if a move started or ended on a relevant castling square
+    board->castling = previousCastling;
+
+    // update the other data starting with move counter
+    board->moves -= (uint16_t)!whitesTurn; // if it was black that just moved we update the move counter
+
+    // update the halfmove clock according to if the move was a pawn move capture or neither
+    board->halfMoves = previousHalfMoves;
+
+    // finally we switch the player to move
+    board->whiteToMove = !board->whiteToMove;
+
+
+    // now handle special moves
+    switch (misc){
+    case KINGSIDE_CASTLE:
+        friendlyPieces->r ^= whitesTurn ? whiteKingsideCastle : blackKingsideCastle;
+        *friendlyBoard ^= whitesTurn ? whiteKingsideCastle : blackKingsideCastle;
+        break;
+    case QUEENSIDE_CASTLE:
+        friendlyPieces->r ^= whitesTurn ? whiteQueensideCastle : blackQueensideCastle;
+        *friendlyBoard ^= whitesTurn ? whiteQueensideCastle : blackQueensideCastle;
+        break;
+    case EN_PASSANT_CAPTURE:
+        *capturedPieceBoard ^= (whitesTurn ? endSquare >> 8 : endSquare << 8);
+        *enemyPieces ^= (whitesTurn ? endSquare >> 8 : endSquare << 8);
+        break;
+    default:
+        break;
+    }
+
+    // remove the captured piece in the non enpassant case
+    if ((move & isCaptureMask) && (misc != EN_PASSANT_CAPTURE)) {
+        *capturedPieceBoard ^= endSquare;
+        *enemyPieces ^= endSquare;
+    }
+
+    // swap the pawn for the promo piece if its a promotion
+    if (move & isPromoMask) {
+        *movedPieceBoard ^= endSquare;
+        *((PieceBoard*)friendlyPieces + 1 + ((move & promoPieceMask) >> 12)) ^= endSquare;
+    }
+
+    return;
+
+}
+
+
+
 
 int generateMovesWhite(const BitBoard *board, Move *moves){
 

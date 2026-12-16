@@ -67,11 +67,6 @@ int validBitBoard(const BitBoard board){ // this function is now a full check bu
 
     }
 
-    if(__builtin_ctzll(board.black.k) != board.blackKingPos) return 0;
-
-    if(__builtin_ctzll(board.white.k) != board.whiteKingPos) return 0;
-
-
     return 1;
 
 }

@@ -219,10 +219,6 @@ typedef struct BitBoard{
 
     uint16_t moves; // move counter incremented after blacks move
 
-    // the positions of the two kings from 0-63
-    SquareNum blackKingPos;
-    SquareNum whiteKingPos;
-
     // two more bitboards that store all black pieces and all white pieces
     PieceBoard blackPieces;
     PieceBoard whitePieces;

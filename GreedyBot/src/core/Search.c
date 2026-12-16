@@ -33,7 +33,7 @@ float quiescenceSearch(BitBoard *board, float alpha, float beta, uint64_t *numNo
         tempBoard = *board;
         makeMove(&tempBoard, moves[i]);
 
-        kingPos = *(&tempBoard.blackKingPos + !tempBoard.whiteToMove);
+        kingPos = __builtin_ctzll((&tempBoard.black + !tempBoard.whiteToMove)->k);
         if(!isSquareAttacked(&tempBoard, kingPos)){
 
             eval = -quiescenceSearch(&tempBoard, -beta, -alpha, numNodes);
@@ -71,7 +71,7 @@ float search(BitBoard *board, int depth, float alpha, float beta, uint64_t *numN
         tempBoard = *board;
         makeMove(&tempBoard, moves[i]);
 
-        kingPos = *(&tempBoard.blackKingPos + !tempBoard.whiteToMove);
+        kingPos = __builtin_ctzll((&tempBoard.black + !tempBoard.whiteToMove)->k);
         if(!isSquareAttacked(&tempBoard, kingPos)){
 
             eval = -search(&tempBoard, depth - 1, -beta, -alpha, numNodes);
@@ -124,7 +124,7 @@ Move bestMove(BitBoard board, int depth, uint64_t *numNodes){
         // printf("%s\n", myMove);
 
         // check if this position is legal
-        kingPos = *(&tempBoard.blackKingPos + !tempBoard.whiteToMove);
+        kingPos = __builtin_ctzll((&tempBoard.black + !tempBoard.whiteToMove)->k);
         if(!isSquareAttacked(&tempBoard, kingPos)){
 
             // printf("%s\n\n", myMove);

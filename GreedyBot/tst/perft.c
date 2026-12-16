@@ -9,18 +9,20 @@
 
 uint64_t perft(BitBoard *board, int depth){
 
-    Move moves[100];
+    if (depth == 0) return 1;
+
+    Move moves[256];
     int numMoves = board->whiteToMove ? generateMovesWhite(board, moves) : generateMovesBlack(board, moves);
-    BitBoard newBoard;
     uint64_t positions = 0ull;
 
     for(int i = 0; i < numMoves; i++){
 
-        newBoard = *board;
-        makeMove(&newBoard, moves[i]);
+        makeMove(board, moves[i]);
 
-        uint8_t kingPos = *(&newBoard.blackKingPos + !newBoard.whiteToMove);
-        if(!isSquareAttacked(&newBoard, kingPos)) positions += (depth == 1) ? 1 : perft(&newBoard, depth - 1);
+        uint8_t kingPos = __builtin_ctzll((&board->black + !board->whiteToMove)->k);
+        if(!isSquareAttacked(board, kingPos)) positions += (depth == 1) ? 1 : perft(board, depth - 1);
+
+        unmakeMove(board, moves[i]);
 
     }
   
