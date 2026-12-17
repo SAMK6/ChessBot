@@ -4,7 +4,7 @@
 #include "Magics.h"
 
 
-int validBitBoard(const BitBoard board){ // this function is now a full check but rather some general sanity checks
+int validBitBoard(const BitBoard board){ // this function is not a full check but rather some general sanity checks
 
     // first check is since there cannot be two peices on one squre the bitwise and of all the piece boards should be 0
     PieceBoard check = board.white.k & board.white.q & board.white.r & board.white.b & board.white.n & board.white.p & board.black.k & board.black.q & board.black.r & board.black.b & board.black.n & board.black.p;

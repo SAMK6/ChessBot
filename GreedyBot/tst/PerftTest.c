@@ -27,7 +27,7 @@ char *pos4 = "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1";
 char *pos5 = "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8";
 
 
-uint64_t perft(BitBoard *board, int depth){
+uint64_t perft(BitBoard *board, int depth) {
 
     if (depth == 0) return 1;
 
@@ -37,19 +37,35 @@ uint64_t perft(BitBoard *board, int depth){
 
     BitBoard tempBoard;
 
-    for(int i = 0; i < numMoves; i++){
+    if (depth == 1) {
+
+        for (int i = 0; i < numMoves; i++) {
+
+            tempBoard = *board;
+            makeMove(&tempBoard, moves[i]);
+
+            uint8_t kingPos = __builtin_ctzll((&(&tempBoard)->black + !(&tempBoard)->whiteToMove)->k);
+            if (!isSquareAttacked(&tempBoard, kingPos)) positions++;
+
+        }
+
+        return positions;
+
+    }
+
+    for (int i = 0; i < numMoves; i++) {
 
         tempBoard = *board;
-
         makeMove(&tempBoard, moves[i]);
 
         uint8_t kingPos = __builtin_ctzll((&(&tempBoard)->black + !(&tempBoard)->whiteToMove)->k);
-        if(!isSquareAttacked(&tempBoard, kingPos)) positions += (depth == 1) ? 1 : perft(&tempBoard, depth - 1);
+
+        if (!isSquareAttacked(&tempBoard, kingPos)) positions += perft(&tempBoard, depth - 1);
 
     }
-  
-    return positions;
 
+    return positions;
+    
 }
 
 

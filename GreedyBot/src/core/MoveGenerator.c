@@ -222,170 +222,67 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
 
     int pos = 0; // where in the movelist to put moves
 
+    SquareNum epSquareNum = (board->enPassant ? __builtin_ctzll(board->enPassant) : 0);
 
-    PieceBoard pieces = myBoard;
+    PieceBoard pieces = board->white.p;
     SquareNum square = 63 - __builtin_clzll(pieces);
     Square currentSquare = 1ull << square;
     while(pieces){
 
-        if(currentSquare & board->white.p){ // found a pawn
 
-            if(!((currentSquare << 8) & wholeBoard)){ // there is nothing stopping a single pawn push
-                if(square < H7num){ // no promotion
-                    
-                    moves[pos++] = buildMove(square, (square + 8), QUIET, WHITE_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    if(square < H3num && !((currentSquare << 16) & wholeBoard)){ // generate the double pawn push
-                        moves[pos++] = buildMove(square, (square + 16), DOUBLE_PAWN_PUSH, WHITE_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-                    }
-
-                }
-                else{ // promos
-
-                    moves[pos++] = buildMove(square, (square + 8), KNIGHT_PROMO, WHITE_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    moves[pos++] = buildMove(square, (square + 8), BISHOP_PROMO, WHITE_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    moves[pos++] = buildMove(square, (square + 8), ROOK_PROMO, WHITE_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    moves[pos++] = buildMove(square, (square + 8), QUEEN_PROMO, WHITE_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-                }
-
+        if(!((currentSquare << 8) & wholeBoard)){ // there is nothing stopping a single pawn push
+            if(square < H7num){ // no promotion
                 
-            }
+                moves[pos++] = buildMove(square, (square + 8), QUIET, WHITE_PAWN, NONE, board->castling, epSquareNum, board->halfMoves);
 
-            // check if we can capture with the pawn
-            PieceBoard pawnCaptures = basicPawnMasksWhite[square] & opBoard;
-            SquareNum capturePos = 63 - __builtin_clzll(pawnCaptures);
-            Piece captured;
-            while(pawnCaptures){
-
-                captured = whatPiece(board, 1ull << capturePos);
-
-                if(capturePos < H8num){
-                    moves[pos++] = buildMove(square, capturePos, CAPTURE, WHITE_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-                }
-                else{ // promo captures
-                    moves[pos++] = buildMove(square, capturePos, KNIGHT_PROMO_CAPTURE, WHITE_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    moves[pos++] = buildMove(square, capturePos, BISHOP_PROMO_CAPTURE, WHITE_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    moves[pos++] = buildMove(square, capturePos, ROOK_PROMO_CAPTURE, WHITE_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    moves[pos++] = buildMove(square, capturePos, QUEEN_PROMO_CAPTURE, WHITE_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-                }
-
-                pawnCaptures ^= (1ull << capturePos);
-                capturePos = 63 - __builtin_clzll(pawnCaptures);
-            }
-
-            // finally check enpassant captures
-            PieceBoard enPassantCaps = basicPawnMasksWhite[square] & board->enPassant;
-            if(enPassantCaps){
-                moves[pos++] = buildMove(square, __builtin_ctzll(enPassantCaps), EN_PASSANT_CAPTURE, WHITE_PAWN, whatPiece(board, enPassantCaps >> 8), board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-            }
-
-        }
-        else if(currentSquare & board->white.n){ // found a knight
-
-            PieceBoard knightMoves = basicKnightMasks[square] & ~myBoard;
-            SquareNum capturePos = 63 - __builtin_clzll(knightMoves);
-            while(knightMoves){
-                
-                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
-                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
-
-                moves[pos++] = buildMove(square, capturePos, code, WHITE_KNIGHT, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                knightMoves ^= (1ull << capturePos);
-                capturePos = 63 - __builtin_clzll(knightMoves);
-            }
-
-        }
-        else if(currentSquare & board->white.b){ // found a bishop
-
-            PieceBoard bishopMoves = getBishopAttacks(square, wholeBoard) & ~myBoard;
-            SquareNum capturePos = 63 - __builtin_clzll(bishopMoves);
-            while(bishopMoves){
-
-                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
-                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
-
-                moves[pos++] = buildMove(square, capturePos, code, WHITE_BISHOP, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                bishopMoves ^= (1ull << capturePos);
-                capturePos = 63 - __builtin_clzll(bishopMoves);
-            }
-
-        }
-        else if(currentSquare & board->white.r){ // found a rook
-
-            PieceBoard rookMoves = getRookAttacks(square, wholeBoard) & ~myBoard;
-            SquareNum capturePos = 63 - __builtin_clzll(rookMoves);
-            while(rookMoves){
-
-                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
-                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
-
-                moves[pos++] = buildMove(square, capturePos, code, WHITE_ROOK, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                rookMoves ^= (1ull << capturePos);
-                capturePos = 63 - __builtin_clzll(rookMoves);
-            }
-
-        }
-        else if(currentSquare & board->white.q){ // found a queen
-
-            PieceBoard queenMoves = (getBishopAttacks(square, wholeBoard) | getRookAttacks(square, wholeBoard)) & ~myBoard;
-            SquareNum capturePos = 63 - __builtin_clzll(queenMoves);
-            while(queenMoves){
-
-                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
-                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
-                
-                moves[pos++] = buildMove(square, capturePos, code, WHITE_QUEEN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                queenMoves ^= (1ull << capturePos);
-                capturePos = 63 - __builtin_clzll(queenMoves);
-            }
-
-        }
-        else if(currentSquare & board->white.k){ // found a king
-
-            PieceBoard kingMoves = basicKingMasks[square] & ~myBoard;
-            SquareNum capturePos = 63 - __builtin_clzll(kingMoves);
-            while(kingMoves){
-
-                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
-                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
-                
-                moves[pos++] = buildMove(square, capturePos, code, WHITE_KING, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                kingMoves ^= (1ull << capturePos);
-                capturePos = 63 - __builtin_clzll(kingMoves);
-            }
-
-            // also have to check for castling moves
-            if(!(6ull & wholeBoard) && (board->castling & (uint16_t)8)){ // white has the right to castle kingside
-
-                BitBoard temp = *board;
-                temp.whiteToMove = 0;
-
-                if(!isSquareAttacked(&temp, E1num) && !isSquareAttacked(&temp, F1num) && !isSquareAttacked(&temp, G1num)){
-                    moves[pos++] = buildMove(square, G1num, KINGSIDE_CASTLE, WHITE_KING, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
+                if(square < H3num && !((currentSquare << 16) & wholeBoard)){ // generate the double pawn push
+                    moves[pos++] = buildMove(square, (square + 16), DOUBLE_PAWN_PUSH, WHITE_PAWN, NONE, board->castling, epSquareNum, board->halfMoves);
                 }
 
             }
+            else{ // promos
 
-            if(!(112ull & wholeBoard) && (board->castling & (uint16_t)4)){ // white has the right to castle queenside
-                BitBoard temp = *board;
-                temp.whiteToMove = 0;
+                moves[pos++] = buildMove(square, (square + 8), KNIGHT_PROMO, WHITE_PAWN, NONE, board->castling, epSquareNum, board->halfMoves);
 
-                if(!isSquareAttacked(&temp, E1num) && !isSquareAttacked(&temp, D1num) && !isSquareAttacked(&temp, C1num)){
-                    moves[pos++] = buildMove(square, C1num, QUEENSIDE_CASTLE, WHITE_KING, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-                }
+                moves[pos++] = buildMove(square, (square + 8), BISHOP_PROMO, WHITE_PAWN, NONE, board->castling, epSquareNum, board->halfMoves);
+
+                moves[pos++] = buildMove(square, (square + 8), ROOK_PROMO, WHITE_PAWN, NONE, board->castling, epSquareNum, board->halfMoves);
+
+                moves[pos++] = buildMove(square, (square + 8), QUEEN_PROMO, WHITE_PAWN, NONE, board->castling, epSquareNum, board->halfMoves);
             }
 
+            
+        }
+
+        // check if we can capture with the pawn
+        PieceBoard pawnCaptures = basicPawnMasksWhite[square] & opBoard;
+        SquareNum capturePos = 63 - __builtin_clzll(pawnCaptures);
+        Piece captured;
+        while(pawnCaptures){
+
+            captured = whatPiece(board, 1ull << capturePos);
+
+            if(capturePos < H8num){
+                moves[pos++] = buildMove(square, capturePos, CAPTURE, WHITE_PAWN, captured, board->castling, epSquareNum, board->halfMoves);
+            }
+            else{ // promo captures
+                moves[pos++] = buildMove(square, capturePos, KNIGHT_PROMO_CAPTURE, WHITE_PAWN, captured, board->castling, epSquareNum, board->halfMoves);
+
+                moves[pos++] = buildMove(square, capturePos, BISHOP_PROMO_CAPTURE, WHITE_PAWN, captured, board->castling, epSquareNum, board->halfMoves);
+
+                moves[pos++] = buildMove(square, capturePos, ROOK_PROMO_CAPTURE, WHITE_PAWN, captured, board->castling, epSquareNum, board->halfMoves);
+
+                moves[pos++] = buildMove(square, capturePos, QUEEN_PROMO_CAPTURE, WHITE_PAWN, captured, board->castling, epSquareNum, board->halfMoves);
+            }
+
+            pawnCaptures ^= (1ull << capturePos);
+            capturePos = 63 - __builtin_clzll(pawnCaptures);
+        }
+
+        // finally check enpassant captures
+        PieceBoard enPassantCaps = basicPawnMasksWhite[square] & board->enPassant;
+        if(enPassantCaps){
+            moves[pos++] = buildMove(square, __builtin_ctzll(enPassantCaps), EN_PASSANT_CAPTURE, WHITE_PAWN, whatPiece(board, enPassantCaps >> 8), board->castling, epSquareNum, board->halfMoves);
         }
 
         pieces ^= currentSquare;
@@ -393,6 +290,149 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
         currentSquare = 1ull << square;
 
     }
+
+    pieces = board->white.n;
+    square = 63 - __builtin_clzll(pieces);
+    currentSquare = 1ull << square;
+    while(pieces){
+
+        PieceBoard knightMoves = basicKnightMasks[square] & ~myBoard;
+        SquareNum capturePos = 63 - __builtin_clzll(knightMoves);
+        while(knightMoves){
+            
+            MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+            Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+            moves[pos++] = buildMove(square, capturePos, code, WHITE_KNIGHT, captured, board->castling, epSquareNum, board->halfMoves);
+
+            knightMoves ^= (1ull << capturePos);
+            capturePos = 63 - __builtin_clzll(knightMoves);
+        }
+
+        pieces ^= currentSquare;
+        square = 63 - __builtin_clzll(pieces);
+        currentSquare = 1ull << square;
+
+    }
+
+        
+    pieces = board->white.b;
+    square = 63 - __builtin_clzll(pieces);
+    currentSquare = 1ull << square;
+    while(pieces){
+
+        PieceBoard bishopMoves = getBishopAttacks(square, wholeBoard) & ~myBoard;
+        SquareNum capturePos = 63 - __builtin_clzll(bishopMoves);
+        while(bishopMoves){
+
+            MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+            Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+            moves[pos++] = buildMove(square, capturePos, code, WHITE_BISHOP, captured, board->castling, epSquareNum, board->halfMoves);
+
+            bishopMoves ^= (1ull << capturePos);
+            capturePos = 63 - __builtin_clzll(bishopMoves);
+        }
+
+        pieces ^= currentSquare;
+        square = 63 - __builtin_clzll(pieces);
+        currentSquare = 1ull << square;
+
+    }
+
+    pieces = board->white.r;
+    square = 63 - __builtin_clzll(pieces);
+    currentSquare = 1ull << square;
+    while(pieces){
+
+        PieceBoard rookMoves = getRookAttacks(square, wholeBoard) & ~myBoard;
+        SquareNum capturePos = 63 - __builtin_clzll(rookMoves);
+        while(rookMoves){
+
+            MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+            Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+            moves[pos++] = buildMove(square, capturePos, code, WHITE_ROOK, captured, board->castling, epSquareNum, board->halfMoves);
+
+            rookMoves ^= (1ull << capturePos);
+            capturePos = 63 - __builtin_clzll(rookMoves);
+        }
+
+        pieces ^= currentSquare;
+        square = 63 - __builtin_clzll(pieces);
+        currentSquare = 1ull << square;
+
+    }
+
+    pieces = board->white.q;
+    square = 63 - __builtin_clzll(pieces);
+    currentSquare = 1ull << square;
+    while(pieces){
+
+        PieceBoard queenMoves = (getBishopAttacks(square, wholeBoard) | getRookAttacks(square, wholeBoard)) & ~myBoard;
+        SquareNum capturePos = 63 - __builtin_clzll(queenMoves);
+        while(queenMoves){
+
+            MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+            Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+            
+            moves[pos++] = buildMove(square, capturePos, code, WHITE_QUEEN, captured, board->castling, epSquareNum, board->halfMoves);
+
+            queenMoves ^= (1ull << capturePos);
+            capturePos = 63 - __builtin_clzll(queenMoves);
+        }
+
+        pieces ^= currentSquare;
+        square = 63 - __builtin_clzll(pieces);
+        currentSquare = 1ull << square;
+
+    }
+        
+    pieces = board->white.k;
+    square = 63 - __builtin_clzll(pieces);
+    currentSquare = 1ull << square;
+    while(pieces){
+
+        PieceBoard kingMoves = basicKingMasks[square] & ~myBoard;
+        SquareNum capturePos = 63 - __builtin_clzll(kingMoves);
+        while(kingMoves){
+
+            MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+            Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+            
+            moves[pos++] = buildMove(square, capturePos, code, WHITE_KING, captured, board->castling, epSquareNum, board->halfMoves);
+
+            kingMoves ^= (1ull << capturePos);
+            capturePos = 63 - __builtin_clzll(kingMoves);
+        }
+
+        // also have to check for castling moves
+        if(!(6ull & wholeBoard) && (board->castling & (uint16_t)8)){ // white has the right to castle kingside
+
+            BitBoard temp = *board;
+            temp.whiteToMove = 0;
+
+            if(!isSquareAttacked(&temp, E1num) && !isSquareAttacked(&temp, F1num) && !isSquareAttacked(&temp, G1num)){
+                moves[pos++] = buildMove(square, G1num, KINGSIDE_CASTLE, WHITE_KING, NONE, board->castling, epSquareNum, board->halfMoves);
+            }
+
+        }
+
+        if(!(112ull & wholeBoard) && (board->castling & (uint16_t)4)){ // white has the right to castle queenside
+            BitBoard temp = *board;
+            temp.whiteToMove = 0;
+
+            if(!isSquareAttacked(&temp, E1num) && !isSquareAttacked(&temp, D1num) && !isSquareAttacked(&temp, C1num)){
+                moves[pos++] = buildMove(square, C1num, QUEENSIDE_CASTLE, WHITE_KING, NONE, board->castling, epSquareNum, board->halfMoves);
+            }
+        }
+
+        pieces ^= currentSquare;
+        square = 63 - __builtin_clzll(pieces);
+        currentSquare = 1ull << square;
+
+    }    
+
 
     return pos;
 
@@ -407,170 +447,223 @@ int generateMovesBlack(const BitBoard *board, Move *moves){
 
     int pos = 0; // where in the movelist to put moves
 
+    SquareNum epSquareNum = (board->enPassant ? __builtin_ctzll(board->enPassant) : 0);
 
-    PieceBoard pieces = myBoard;
+
+    PieceBoard pieces = board->black.p;
     SquareNum square = __builtin_ctzll(pieces);
     Square currentSquare = 1ull << square;
     while(pieces){
 
-        if(currentSquare & board->black.p){ // found a pawn
-
-            if(!((currentSquare >> 8) & wholeBoard)){ // there is nothing stopping a single pawn push
-                if(square > A2num){ // no promotion
-                    
-                    moves[pos++] = buildMove(square, (square - 8), QUIET, BLACK_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    if(square > A6num && !((currentSquare >> 16) & wholeBoard)){ // generate the double pawn push
-                        moves[pos++] = buildMove(square, (square - 16), DOUBLE_PAWN_PUSH, BLACK_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-                    }
-
-                }
-                else{ // promos
-
-                    moves[pos++] = buildMove(square, (square - 8), KNIGHT_PROMO, BLACK_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    moves[pos++] = buildMove(square, (square - 8), BISHOP_PROMO, BLACK_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    moves[pos++] = buildMove(square, (square - 8), ROOK_PROMO, BLACK_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    moves[pos++] = buildMove(square, (square - 8), QUEEN_PROMO, BLACK_PAWN, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-                }
-
+        if(!((currentSquare >> 8) & wholeBoard)){ // there is nothing stopping a single pawn push
+            if(square > A2num){ // no promotion
                 
-            }
+                moves[pos++] = buildMove(square, (square - 8), QUIET, BLACK_PAWN, NONE, board->castling, epSquareNum, board->halfMoves);
 
-            // check if we can capture with the pawn
-            PieceBoard pawnCaptures = basicPawnMasksBlack[square] & opBoard;
-            SquareNum capturePos = __builtin_ctzll(pawnCaptures);
-            Piece captured;
-            while(pawnCaptures){
-
-                captured = whatPiece(board, 1ull << capturePos);
-
-                if(capturePos > A1num){
-                    moves[pos++] = buildMove(square, capturePos, CAPTURE, BLACK_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-                }
-                else{ // promo captures
-                    moves[pos++] = buildMove(square, capturePos, KNIGHT_PROMO_CAPTURE, BLACK_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    moves[pos++] = buildMove(square, capturePos, BISHOP_PROMO_CAPTURE, BLACK_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    moves[pos++] = buildMove(square, capturePos, ROOK_PROMO_CAPTURE, BLACK_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                    moves[pos++] = buildMove(square, capturePos, QUEEN_PROMO_CAPTURE, BLACK_PAWN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-                }
-
-                pawnCaptures ^= (1ull << capturePos);
-                capturePos = __builtin_ctzll(pawnCaptures);
-            }
-
-            // finally check enpassant captures
-            PieceBoard enPassantCaps = basicPawnMasksBlack[square] & board->enPassant;
-            if(enPassantCaps){
-                moves[pos++] = buildMove(square, __builtin_ctzll(enPassantCaps), EN_PASSANT_CAPTURE, BLACK_PAWN, whatPiece(board, enPassantCaps << 8), board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-            }
-
-        }
-        else if(currentSquare & board->black.n){ // found a knight
-
-            PieceBoard knightMoves = basicKnightMasks[square] & ~myBoard;
-            SquareNum capturePos = __builtin_ctzll(knightMoves);
-            while(knightMoves){
-
-                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
-                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
-
-                moves[pos++] = buildMove(square, capturePos, code, BLACK_KNIGHT, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                knightMoves ^= (1ull << capturePos);
-                capturePos = __builtin_ctzll(knightMoves);
-            }
-
-        }
-        else if(currentSquare & board->black.b){ // found a bishop
-
-            PieceBoard bishopMoves = getBishopAttacks(square, wholeBoard) & ~myBoard;
-            SquareNum capturePos = __builtin_ctzll(bishopMoves);
-            while(bishopMoves){
-
-                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
-                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
-
-                moves[pos++] = buildMove(square, capturePos, code, BLACK_BISHOP, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                bishopMoves ^= (1ull << capturePos);
-                capturePos = __builtin_ctzll(bishopMoves);
-            }
-
-        }
-        else if(currentSquare & board->black.r){ // found a rook
-
-            PieceBoard rookMoves = getRookAttacks(square, wholeBoard) & ~myBoard;
-            SquareNum capturePos = __builtin_ctzll(rookMoves);
-            while(rookMoves){
-
-                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
-                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
-
-                moves[pos++] = buildMove(square, capturePos, code, BLACK_ROOK, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                rookMoves ^= (1ull << capturePos);
-                capturePos = __builtin_ctzll(rookMoves);
-            }
-
-        }
-        else if(currentSquare & board->black.q){ // found a queen
-
-            PieceBoard queenMoves = (getBishopAttacks(square, wholeBoard) | getRookAttacks(square, wholeBoard)) & ~myBoard;
-            SquareNum capturePos = __builtin_ctzll(queenMoves);
-            while(queenMoves){
-
-                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
-                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
-
-                moves[pos++] = buildMove(square, capturePos, code, BLACK_QUEEN, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                queenMoves ^= (1ull << capturePos);
-                capturePos = __builtin_ctzll(queenMoves);
-            }
-
-        }
-        else if(currentSquare & board->black.k){ // found a king
-
-            PieceBoard kingMoves = basicKingMasks[square] & ~myBoard;
-            SquareNum capturePos = __builtin_ctzll(kingMoves);
-            while(kingMoves){
-
-                MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
-                Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
-
-                moves[pos++] = buildMove(square, capturePos, code, BLACK_KING, captured, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-
-                kingMoves ^= (1ull << capturePos);
-                capturePos = __builtin_ctzll(kingMoves);
-            }
-
-            // also have to check for castling moves
-            if(!(432345564227567616ull & wholeBoard) && (board->castling & (uint16_t)2)){ // black has the right to castle kingside
-
-                BitBoard temp = *board;
-                temp.whiteToMove = 1;
-
-                if(!isSquareAttacked(&temp, E8num) && !isSquareAttacked(&temp, F8num) && !isSquareAttacked(&temp, G8num)){
-                    moves[pos++] = buildMove(square, G8num, KINGSIDE_CASTLE, BLACK_KING, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
+                if(square > A6num && !((currentSquare >> 16) & wholeBoard)){ // generate the double pawn push
+                    moves[pos++] = buildMove(square, (square - 16), DOUBLE_PAWN_PUSH, BLACK_PAWN, NONE, board->castling, epSquareNum, board->halfMoves);
                 }
 
             }
+            else{ // promos
 
-            if(!(8070450532247928832ull & wholeBoard) && (board->castling & (uint16_t)1)){ // black has the right to castle queenside
-                BitBoard temp = *board;
-                temp.whiteToMove = 1;
+                moves[pos++] = buildMove(square, (square - 8), KNIGHT_PROMO, BLACK_PAWN, NONE, board->castling, epSquareNum, board->halfMoves);
 
-                if(!isSquareAttacked(&temp, E8num) && !isSquareAttacked(&temp, D8num) && !isSquareAttacked(&temp, C8num)){
-                    moves[pos++] = buildMove(square, C8num, QUEENSIDE_CASTLE, BLACK_KING, NONE, board->castling, (board->enPassant ? __builtin_ctzll(board->enPassant) : 0), board->halfMoves);
-                }
+                moves[pos++] = buildMove(square, (square - 8), BISHOP_PROMO, BLACK_PAWN, NONE, board->castling, epSquareNum, board->halfMoves);
+
+                moves[pos++] = buildMove(square, (square - 8), ROOK_PROMO, BLACK_PAWN, NONE, board->castling, epSquareNum, board->halfMoves);
+
+                moves[pos++] = buildMove(square, (square - 8), QUEEN_PROMO, BLACK_PAWN, NONE, board->castling, epSquareNum, board->halfMoves);
             }
 
+            
+        }
+
+        // check if we can capture with the pawn
+        PieceBoard pawnCaptures = basicPawnMasksBlack[square] & opBoard;
+        SquareNum capturePos = __builtin_ctzll(pawnCaptures);
+        Piece captured;
+        while(pawnCaptures){
+
+            captured = whatPiece(board, 1ull << capturePos);
+
+            if(capturePos > A1num){
+                moves[pos++] = buildMove(square, capturePos, CAPTURE, BLACK_PAWN, captured, board->castling, epSquareNum, board->halfMoves);
+            }
+            else{ // promo captures
+                moves[pos++] = buildMove(square, capturePos, KNIGHT_PROMO_CAPTURE, BLACK_PAWN, captured, board->castling, epSquareNum, board->halfMoves);
+
+                moves[pos++] = buildMove(square, capturePos, BISHOP_PROMO_CAPTURE, BLACK_PAWN, captured, board->castling, epSquareNum, board->halfMoves);
+
+                moves[pos++] = buildMove(square, capturePos, ROOK_PROMO_CAPTURE, BLACK_PAWN, captured, board->castling, epSquareNum, board->halfMoves);
+
+                moves[pos++] = buildMove(square, capturePos, QUEEN_PROMO_CAPTURE, BLACK_PAWN, captured, board->castling, epSquareNum, board->halfMoves);
+            }
+
+            pawnCaptures ^= (1ull << capturePos);
+            capturePos = __builtin_ctzll(pawnCaptures);
+        }
+
+        // finally check enpassant captures
+        PieceBoard enPassantCaps = basicPawnMasksBlack[square] & board->enPassant;
+        if(enPassantCaps){
+            moves[pos++] = buildMove(square, __builtin_ctzll(enPassantCaps), EN_PASSANT_CAPTURE, BLACK_PAWN, whatPiece(board, enPassantCaps << 8), board->castling, epSquareNum, board->halfMoves);
+        }
+
+        pieces ^= currentSquare;
+        square = __builtin_ctzll(pieces);
+        currentSquare = 1ull << square;
+
+    }
+
+
+
+
+    pieces = board->black.n;
+    square = __builtin_ctzll(pieces);
+    currentSquare = 1ull << square;
+    while(pieces){
+
+        PieceBoard knightMoves = basicKnightMasks[square] & ~myBoard;
+        SquareNum capturePos = __builtin_ctzll(knightMoves);
+        while(knightMoves){
+
+            MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+            Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+            moves[pos++] = buildMove(square, capturePos, code, BLACK_KNIGHT, captured, board->castling, epSquareNum, board->halfMoves);
+
+            knightMoves ^= (1ull << capturePos);
+            capturePos = __builtin_ctzll(knightMoves);
+        }
+
+        pieces ^= currentSquare;
+        square = __builtin_ctzll(pieces);
+        currentSquare = 1ull << square;
+
+    }
+
+        
+
+    pieces = board->black.b;
+    square = __builtin_ctzll(pieces);
+    currentSquare = 1ull << square;
+    while(pieces){
+
+        PieceBoard bishopMoves = getBishopAttacks(square, wholeBoard) & ~myBoard;
+        SquareNum capturePos = __builtin_ctzll(bishopMoves);
+        while(bishopMoves){
+
+            MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+            Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+            moves[pos++] = buildMove(square, capturePos, code, BLACK_BISHOP, captured, board->castling, epSquareNum, board->halfMoves);
+
+            bishopMoves ^= (1ull << capturePos);
+            capturePos = __builtin_ctzll(bishopMoves);
+        }
+
+    
+        pieces ^= currentSquare;
+        square = __builtin_ctzll(pieces);
+        currentSquare = 1ull << square;
+
+    }
+
+
+
+    pieces = board->black.r;
+    square = __builtin_ctzll(pieces);
+    currentSquare = 1ull << square;
+    while(pieces){
+
+        PieceBoard rookMoves = getRookAttacks(square, wholeBoard) & ~myBoard;
+        SquareNum capturePos = __builtin_ctzll(rookMoves);
+        while(rookMoves){
+
+            MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+            Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+            moves[pos++] = buildMove(square, capturePos, code, BLACK_ROOK, captured, board->castling, epSquareNum, board->halfMoves);
+
+            rookMoves ^= (1ull << capturePos);
+            capturePos = __builtin_ctzll(rookMoves);
+        }
+
+        pieces ^= currentSquare;
+        square = __builtin_ctzll(pieces);
+        currentSquare = 1ull << square;
+
+    }
+
+    
+
+
+    pieces = board->black.q;
+    square = __builtin_ctzll(pieces);
+    currentSquare = 1ull << square;
+    while(pieces){
+
+        PieceBoard queenMoves = (getBishopAttacks(square, wholeBoard) | getRookAttacks(square, wholeBoard)) & ~myBoard;
+        SquareNum capturePos = __builtin_ctzll(queenMoves);
+        while(queenMoves){
+
+            MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+            Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+            moves[pos++] = buildMove(square, capturePos, code, BLACK_QUEEN, captured, board->castling, epSquareNum, board->halfMoves);
+
+            queenMoves ^= (1ull << capturePos);
+            capturePos = __builtin_ctzll(queenMoves);
+        }
+
+        pieces ^= currentSquare;
+        square = __builtin_ctzll(pieces);
+        currentSquare = 1ull << square;
+
+    }
+
+
+
+
+    
+    pieces = board->black.k;
+    square = __builtin_ctzll(pieces);
+    currentSquare = 1ull << square;
+    while(pieces){
+
+        PieceBoard kingMoves = basicKingMasks[square] & ~myBoard;
+        SquareNum capturePos = __builtin_ctzll(kingMoves);
+        while(kingMoves){
+
+            MoveFlag code = ((1ull << capturePos) & opBoard) ? CAPTURE : QUIET;
+            Piece captured = code ? whatPiece(board, 1ull << capturePos) : NONE;
+
+            moves[pos++] = buildMove(square, capturePos, code, BLACK_KING, captured, board->castling, epSquareNum, board->halfMoves);
+
+            kingMoves ^= (1ull << capturePos);
+            capturePos = __builtin_ctzll(kingMoves);
+        }
+
+        // also have to check for castling moves
+        if(!(432345564227567616ull & wholeBoard) && (board->castling & (uint16_t)2)){ // black has the right to castle kingside
+
+            BitBoard temp = *board;
+            temp.whiteToMove = 1;
+
+            if(!isSquareAttacked(&temp, E8num) && !isSquareAttacked(&temp, F8num) && !isSquareAttacked(&temp, G8num)){
+                moves[pos++] = buildMove(square, G8num, KINGSIDE_CASTLE, BLACK_KING, NONE, board->castling, epSquareNum, board->halfMoves);
+            }
+
+        }
+
+        if(!(8070450532247928832ull & wholeBoard) && (board->castling & (uint16_t)1)){ // black has the right to castle queenside
+            BitBoard temp = *board;
+            temp.whiteToMove = 1;
+
+            if(!isSquareAttacked(&temp, E8num) && !isSquareAttacked(&temp, D8num) && !isSquareAttacked(&temp, C8num)){
+                moves[pos++] = buildMove(square, C8num, QUEENSIDE_CASTLE, BLACK_KING, NONE, board->castling, epSquareNum, board->halfMoves);
+            }
         }
 
         pieces ^= currentSquare;
