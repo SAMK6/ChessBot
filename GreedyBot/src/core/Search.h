@@ -3,15 +3,18 @@
 
 
 #include <stdint.h>
+#include "Evaluate.h"
 #include "MoveGenerator.h"
 #include "BitBoard.h"
 
 
-float quiescenceSearch(BitBoard*, float, float, uint64_t*);
 
-float search(BitBoard*, int, float, float, uint64_t*);
 
-Move bestMove(BitBoard, int depth, uint64_t*);
+Score quiescenceSearch(BitBoard*, Score, Score, uint64_t*);
+
+Score search(BitBoard*, int, Score, Score, uint64_t*);
+
+Move bestMove(BitBoard, int, uint64_t*);
 
 
 

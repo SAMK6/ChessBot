@@ -4,8 +4,10 @@
 #include <stdint.h>
 #include "BitBoard.h"
 
+typedef int32_t Score;
+
 // the overall evaluation function
-float evaluate(const BitBoard*);
+Score evaluate(const BitBoard*);
 
 int compare_moves(const void *, const void *);
 

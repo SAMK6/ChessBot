@@ -72,16 +72,22 @@ int validBitBoard(const BitBoard board){ // this function is not a full check bu
 }
 
 // function that checks if square can be attacked by the player whose turn it is
-int isSquareAttacked(const BitBoard *board, SquareNum square){
+int isSquareAttacked(const BitBoard *board, SquareNum square) {
 
-    RawBoard *friendlyPieces = ((RawBoard*)board + board->whiteToMove);
-    
-    PieceBoard bishopAttacks = getBishopAttacks(square, board->blackPieces | board->whitePieces);
-    PieceBoard rookAttacks = getRookAttacks(square, board->blackPieces | board->whitePieces);
-    PieceBoard pawnAttacks = board->whiteToMove ? basicPawnMasksBlack[square] : basicPawnMasksWhite[square];
+    const RawBoard *friendlyPieces = ((const RawBoard *)board + board->whiteToMove);
 
-    return ((rookAttacks | bishopAttacks) & friendlyPieces->q) || (rookAttacks & friendlyPieces->r) || (bishopAttacks & friendlyPieces->b) || (basicKnightMasks[square] & friendlyPieces->n) || (pawnAttacks & friendlyPieces->p) || (basicKingMasks[square] & friendlyPieces->k);
+    PieceBoard pawnMask = board->whiteToMove ? basicPawnMasksBlack[square] : basicPawnMasksWhite[square];
 
+    if ((pawnMask & friendlyPieces->p) || (basicKnightMasks[square] & friendlyPieces->n) || (basicKingMasks[square] & friendlyPieces->k)) return 1;
+
+    PieceBoard allPieces = board->blackPieces | board->whitePieces;
+
+    if ((friendlyPieces->b | friendlyPieces->q) && (getBishopAttacks(square, allPieces) & (friendlyPieces->b | friendlyPieces->q))) return 1;
+
+    if ((friendlyPieces->r | friendlyPieces->q) && (getRookAttacks(square, allPieces) & (friendlyPieces->r | friendlyPieces->q))) return 1;
+
+
+    return 0;
 }
 
 

@@ -7,29 +7,32 @@
 #include "Search.h"
 #include "Evaluate.h"
 #include "MoveGenerator.h"
-#include "Translator.h"
+
+#define INF        32000
+#define MATE_SCORE 30000   // Leaves room for ply adjustments (e.g., MATE_SCORE - ply)
 
 
-
-float quiescenceSearch(BitBoard *board, float alpha, float beta, uint64_t *numNodes){
+Score quiescenceSearch(BitBoard *board, Score alpha, Score beta, uint64_t *numNodes){
 
     (*numNodes) ++;
 
-    float eval = evaluate(board);
-    float bestScore = eval;
+    Score eval = evaluate(board);
+    Score bestScore = eval;
 
     if(bestScore >= beta) return bestScore;
     if(bestScore > alpha) alpha = bestScore;
 
-    Move moves[218];
+    Move moves[256];
 
     int numMoves = board->whiteToMove ? generateMovesWhite(board, moves) : generateMovesBlack(board, moves); // might need to make a generate captures function
+    qsort(moves, numMoves, sizeof(Move), compare_moves);
+
     SquareNum kingPos;
     BitBoard tempBoard;
 
     for(int i = 0; i < numMoves; i++){
 
-        if(!(moves[i] & isCaptureMask) && !(moves[i] & isPromoMask)) continue; // only consider capture moves
+        if(!(moves[i] & isCaptureMask) && !(moves[i] & isPromoMask)) continue; // only consider capture moves and promotions
 
         tempBoard = *board;
         makeMove(&tempBoard, moves[i]);
@@ -50,7 +53,7 @@ float quiescenceSearch(BitBoard *board, float alpha, float beta, uint64_t *numNo
 
 }
 
-float search(BitBoard *board, int depth, float alpha, float beta, uint64_t *numNodes){
+Score search(BitBoard *board, int depth, Score alpha, Score beta, uint64_t *numNodes){
 
 
     if(depth == 0) return evaluate(board);
@@ -58,12 +61,12 @@ float search(BitBoard *board, int depth, float alpha, float beta, uint64_t *numN
     (*numNodes) ++;
 
 
-    Move moves[218];
+    Move moves[256];
     int numMoves = board->whiteToMove ? generateMovesWhite(board, moves) : generateMovesBlack(board, moves);
 
-    qsort(moves, numMoves, 8, compare_moves);
+    qsort(moves, numMoves, sizeof(Move), compare_moves);
 
-    float eval, bestScore = -INFINITY;
+    Score eval, bestScore = -INF;
     SquareNum kingPos;
     BitBoard tempBoard;
 
@@ -104,16 +107,16 @@ Move bestMove(BitBoard board, int depth, uint64_t *numNodes){
 
     (*numNodes) ++;
 
-    Move moves[218];
+    Move moves[256];
     int numMoves = board.whiteToMove ? generateMovesWhite(&board, moves) : generateMovesBlack(&board, moves);
 
-    qsort(moves, numMoves, 8, compare_moves);
+    qsort(moves, numMoves, sizeof(Move), compare_moves);
 
     // printf("%d\n\n", numMoves);
 
     SquareNum kingPos;
     BitBoard tempBoard;
-    float eval, alpha = -INFINITY;
+    Score eval, alpha = -INF;
 
     Move bestMove = 0; // should help with debugging
 
@@ -135,9 +138,9 @@ Move bestMove(BitBoard board, int depth, uint64_t *numNodes){
 
             // printf("%s\n\n", myMove);
 
-            eval = -search(&tempBoard, depth - 1, -INFINITY, -alpha, numNodes);
+            eval = -search(&tempBoard, depth - 1, -INF, -alpha, numNodes);
                 
-            if(eval >= INFINITY) return moves[i];
+            if(eval >= INF) return moves[i];
 
             if(eval > alpha){
                 alpha = eval;
