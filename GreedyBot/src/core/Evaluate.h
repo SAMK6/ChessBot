@@ -7,6 +7,7 @@
 // the overall evaluation function
 float evaluate(const BitBoard*);
 
+int compare_moves(const void *, const void *);
 
 
 #endif

@@ -39,7 +39,7 @@ int main(){
 
     board = fenToBitBoard(FEN);
 
-    bestMove(board, 8, &numNodes);
+    bestMove(board, 6, &numNodes);
 
     printf("Position: %s\nNodes %lu\n\n", FEN, numNodes);
     
@@ -50,7 +50,7 @@ int main(){
 
     board = fenToBitBoard(FEN);
 
-    bestMove(board, 8, &numNodes);
+    bestMove(board, 6, &numNodes);
 
     printf("Position: %s\nNodes %lu\n\n", FEN, numNodes);
 

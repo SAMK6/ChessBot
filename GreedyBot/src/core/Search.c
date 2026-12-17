@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 
 #include "BitBoard.h"
@@ -28,7 +29,7 @@ float quiescenceSearch(BitBoard *board, float alpha, float beta, uint64_t *numNo
 
     for(int i = 0; i < numMoves; i++){
 
-        if(!(moves[i] & isCaptureMask)) continue; // only consider capture moves
+        if(!(moves[i] & isCaptureMask) && !(moves[i] & isPromoMask)) continue; // only consider capture moves
 
         tempBoard = *board;
         makeMove(&tempBoard, moves[i]);
@@ -59,6 +60,9 @@ float search(BitBoard *board, int depth, float alpha, float beta, uint64_t *numN
 
     Move moves[218];
     int numMoves = board->whiteToMove ? generateMovesWhite(board, moves) : generateMovesBlack(board, moves);
+
+    qsort(moves, numMoves, 8, compare_moves);
+
     float eval, bestScore = -INFINITY;
     SquareNum kingPos;
     BitBoard tempBoard;
@@ -102,6 +106,8 @@ Move bestMove(BitBoard board, int depth, uint64_t *numNodes){
 
     Move moves[218];
     int numMoves = board.whiteToMove ? generateMovesWhite(&board, moves) : generateMovesBlack(&board, moves);
+
+    qsort(moves, numMoves, 8, compare_moves);
 
     // printf("%d\n\n", numMoves);
 
