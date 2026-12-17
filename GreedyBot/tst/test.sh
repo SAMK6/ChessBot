@@ -11,9 +11,9 @@ case "$1" in
     rm test
     ;;
   -speed)
-    gcc -O3 -o perft perft.c ../src/core/MoveGenerator.c ../src/core/BitBoard.c ../src/core/Translator.c ../src/core/Magics.c
-	  gcc -O3 -o PerftTest PerftTest.c ../src/core/MoveGenerator.c ../src/core/BitBoard.c ../src/core/Translator.c ../src/core/Magics.c
-	  gcc -O3 -o SearchTest SearchTests.c ../src/core/MoveGenerator.c ../src/core/BitBoard.c ../src/core/Translator.c ../src/core/Magics.c ../src/core/Search.c ../src/core/Evaluate.c
+    gcc -O3 -march=native -flto -o perft perft.c ../src/core/MoveGenerator.c ../src/core/BitBoard.c ../src/core/Translator.c ../src/core/Magics.c
+	  gcc -O3 -march=native -flto -o PerftTest PerftTest.c ../src/core/MoveGenerator.c ../src/core/BitBoard.c ../src/core/Translator.c ../src/core/Magics.c
+	  gcc -O3 -march=native -flto -o SearchTest SearchTests.c ../src/core/MoveGenerator.c ../src/core/BitBoard.c ../src/core/Translator.c ../src/core/Magics.c ../src/core/Search.c ../src/core/Evaluate.c
 
     time ./perft ${depth:+"$depth"}
     time ./PerftTest

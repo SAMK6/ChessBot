@@ -15,14 +15,16 @@ uint64_t perft(BitBoard *board, int depth){
     int numMoves = board->whiteToMove ? generateMovesWhite(board, moves) : generateMovesBlack(board, moves);
     uint64_t positions = 0ull;
 
+    BitBoard tempBoard;
+
     for(int i = 0; i < numMoves; i++){
 
-        makeMove(board, moves[i]);
+        tempBoard = *board;
 
-        uint8_t kingPos = __builtin_ctzll((&board->black + !board->whiteToMove)->k);
-        if(!isSquareAttacked(board, kingPos)) positions += (depth == 1) ? 1 : perft(board, depth - 1);
+        makeMove(&tempBoard, moves[i]);
 
-        unmakeMove(board, moves[i]);
+        uint8_t kingPos = __builtin_ctzll((&(&tempBoard)->black + !(&tempBoard)->whiteToMove)->k);
+        if(!isSquareAttacked(&tempBoard, kingPos)) positions += (depth == 1) ? 1 : perft(&tempBoard, depth - 1);
 
     }
   
