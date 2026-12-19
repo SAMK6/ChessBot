@@ -29,7 +29,7 @@ pthread_mutex_t lock;
 void* handleGo(void* args){
 
 
-    Move result = bestMove(board, 9, &numNodes);
+    Move result = bestMove(board, 8, &numNodes);
 
     *((Move*)args) = result;
 

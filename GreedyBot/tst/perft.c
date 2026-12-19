@@ -12,7 +12,7 @@ uint64_t perft(BitBoard *board, int depth) {
     if (depth == 0) return 1;
 
     Move moves[256];
-    int numMoves = board->whiteToMove ? generateMovesWhite(board, moves) : generateMovesBlack(board, moves);
+    int numMoves = board->whiteToMove ? generatePseudoLegalMovesWhite(board, moves) : generatePseudoLegalMovesBlack(board, moves);
     uint64_t positions = 0ull;
 
     BitBoard tempBoard;

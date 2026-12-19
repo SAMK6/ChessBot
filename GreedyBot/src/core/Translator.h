@@ -1,7 +1,6 @@
 #ifndef TRANSLATOR_H
 #define TRANSLATOR_H
 
-#include <stdint.h>
 #include "MoveGenerator.h"
 #include "BitBoard.h"
 

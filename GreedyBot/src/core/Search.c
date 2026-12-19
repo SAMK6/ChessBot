@@ -1,5 +1,4 @@
 #include <stdint.h>
-#include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -16,23 +15,35 @@ Score quiescenceSearch(BitBoard *board, Score alpha, Score beta, uint64_t *numNo
 
     (*numNodes) ++;
 
-    Score eval = evaluate(board);
-    Score bestScore = eval;
+    Score bestScore, eval;
 
-    if(bestScore >= beta) return bestScore;
-    if(bestScore > alpha) alpha = bestScore;
+    BitBoard checkBoard = *board;
+    checkBoard.whiteToMove = !checkBoard.whiteToMove;
+    SquareNum kingPos = __builtin_ctzll((&(checkBoard.black) + !checkBoard.whiteToMove)->k);
+    int check = isSquareAttacked(&checkBoard, kingPos);
+
+    if(check){
+        bestScore = -INF;
+    }
+    else {
+        bestScore = evaluate(board);
+        if(bestScore >= beta) return bestScore;
+        if(bestScore > alpha) alpha = bestScore;
+    }
+
+    int legalMoves = 0;
 
     Move moves[256];
 
-    int numMoves = board->whiteToMove ? generateMovesWhite(board, moves) : generateMovesBlack(board, moves); // might need to make a generate captures function
+    int numMoves = board->whiteToMove ? generatePseudoLegalMovesWhite(board, moves) : generatePseudoLegalMovesBlack(board, moves); // might need to make a generate captures function
     qsort(moves, numMoves, sizeof(Move), compare_moves);
 
-    SquareNum kingPos;
     BitBoard tempBoard;
 
     for(int i = 0; i < numMoves; i++){
 
-        if(!(moves[i] & isCaptureMask) && !(moves[i] & isPromoMask)) continue; // only consider capture moves and promotions
+        // having the check condition first will short circuit the and and if the player to move is in check all moves will be considered, even quiet ones
+        if(!check && !(moves[i] & isCaptureMask) && !(moves[i] & isPromoMask)) continue; // only consider capture moves and promotions
 
         tempBoard = *board;
         makeMove(&tempBoard, moves[i]);
@@ -46,8 +57,12 @@ Score quiescenceSearch(BitBoard *board, Score alpha, Score beta, uint64_t *numNo
             if(eval > bestScore) bestScore = eval;
             if(eval > alpha) alpha = eval;
 
+            legalMoves ++;
+
         }
     }
+
+    if (check && legalMoves == 0) return -MATE_SCORE;
 
     return bestScore;
 
@@ -56,13 +71,14 @@ Score quiescenceSearch(BitBoard *board, Score alpha, Score beta, uint64_t *numNo
 Score search(BitBoard *board, int depth, Score alpha, Score beta, uint64_t *numNodes){
 
 
-    if(depth == 0) return evaluate(board);
+    if(depth <= 0) return quiescenceSearch(board, alpha, beta, numNodes);
 
     (*numNodes) ++;
 
 
     Move moves[256];
-    int numMoves = board->whiteToMove ? generateMovesWhite(board, moves) : generateMovesBlack(board, moves);
+    int numMoves = board->whiteToMove ? generatePseudoLegalMovesWhite(board, moves) : generatePseudoLegalMovesBlack(board, moves);
+    int legalMoves = 0;
 
     qsort(moves, numMoves, sizeof(Move), compare_moves);
 
@@ -81,6 +97,8 @@ Score search(BitBoard *board, int depth, Score alpha, Score beta, uint64_t *numN
         kingPos = __builtin_ctzll((&tempBoard.black + !tempBoard.whiteToMove)->k);
         if(!isSquareAttacked(&tempBoard, kingPos)){
 
+            legalMoves ++;
+
             eval = -search(&tempBoard, depth - 1, -beta, -alpha, numNodes);
 
             if(eval >= bestScore){
@@ -92,6 +110,14 @@ Score search(BitBoard *board, int depth, Score alpha, Score beta, uint64_t *numN
 
         }
     
+    }
+
+    if(legalMoves == 0){
+        SquareNum kingPos = __builtin_ctzll((&board->black + board->whiteToMove)->k);
+        BitBoard temp = *board;
+        temp.whiteToMove = !temp.whiteToMove; // check attacks by the opponent
+        // more depth remaining means a quicker mate
+        return isSquareAttacked(&temp, kingPos) ? -(MATE_SCORE + depth) : 0;
     }
 
     // printf("%d\n\n", possibleMoves);
@@ -108,7 +134,7 @@ Move bestMove(BitBoard board, int depth, uint64_t *numNodes){
     (*numNodes) ++;
 
     Move moves[256];
-    int numMoves = board.whiteToMove ? generateMovesWhite(&board, moves) : generateMovesBlack(&board, moves);
+    int numMoves = board.whiteToMove ? generatePseudoLegalMovesWhite(&board, moves) : generatePseudoLegalMovesBlack(&board, moves);
 
     qsort(moves, numMoves, sizeof(Move), compare_moves);
 
@@ -139,9 +165,7 @@ Move bestMove(BitBoard board, int depth, uint64_t *numNodes){
             // printf("%s\n\n", myMove);
 
             eval = -search(&tempBoard, depth - 1, -INF, -alpha, numNodes);
-                
-            if(eval >= INF) return moves[i];
-
+            
             if(eval > alpha){
                 alpha = eval;
                 bestMove = moves[i];

@@ -99,7 +99,7 @@ int main(int argc, char** argv){
 
         Move moves[256];
 
-        int numMoves = board.whiteToMove ? generateMovesWhite(&board, moves) : generateMovesBlack(&board, moves);
+        int numMoves = board.whiteToMove ? generatePseudoLegalMovesWhite(&board, moves) : generatePseudoLegalMovesBlack(&board, moves);
 
         for(int i = 0; i < numMoves; i++){
 

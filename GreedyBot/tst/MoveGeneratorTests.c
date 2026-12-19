@@ -111,7 +111,7 @@ int main(int argc, char** argv){
 
         processed++;
 
-        numMovesMine = inputBoard.whiteToMove ? generateMovesWhite(&inputBoard, moves) : generateMovesBlack(&inputBoard, moves);
+        numMovesMine = inputBoard.whiteToMove ? generatePseudoLegalMovesWhite(&inputBoard, moves) : generatePseudoLegalMovesBlack(&inputBoard, moves);
         
         numMovesGen = numMovesMine;
 

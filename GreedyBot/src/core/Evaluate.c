@@ -1,4 +1,3 @@
-#include <stdint.h>
 #include "Evaluate.h"
 #include "BitBoard.h"
 #include "MoveGenerator.h"

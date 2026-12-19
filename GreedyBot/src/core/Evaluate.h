@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "BitBoard.h"
 
-typedef int32_t Score;
+typedef int_fast32_t Score;
 
 // the overall evaluation function
 Score evaluate(const BitBoard*);

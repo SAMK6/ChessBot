@@ -191,7 +191,7 @@ void unmakeMove(BitBoard* board, const Move move){
 
 
 
-int generateMovesWhite(const BitBoard *board, Move *moves){
+int generatePseudoLegalMovesWhite(const BitBoard *board, Move *moves){
 
     PieceBoard opBoard = board->blackPieces;
     PieceBoard myBoard = board->whitePieces;
@@ -438,7 +438,7 @@ int generateMovesWhite(const BitBoard *board, Move *moves){
 
 }
 
-int generateMovesBlack(const BitBoard *board, Move *moves){
+int generatePseudoLegalMovesBlack(const BitBoard *board, Move *moves){
 
     PieceBoard opBoard = board->whitePieces;
     PieceBoard myBoard = board->blackPieces;

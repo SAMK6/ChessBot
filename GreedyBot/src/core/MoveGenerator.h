@@ -132,7 +132,7 @@ static inline int whatPiece(const BitBoard* board, const Square square){
 
 void makeMove(BitBoard*, const Move);
 void unmakeMove(BitBoard*, const Move);
-int generateMovesBlack(const BitBoard*, Move*);
-int generateMovesWhite(const BitBoard*, Move*);
+int generatePseudoLegalMovesBlack(const BitBoard*, Move*);
+int generatePseudoLegalMovesWhite(const BitBoard*, Move*);
 
 #endif
