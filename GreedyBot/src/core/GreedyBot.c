@@ -44,7 +44,7 @@ void* handleGo(void* args){
 
 int main(int argc, char** argv){
 
-    printf("GreedyBot v0.0 by Sam Feldman\n\n");
+    printf("GreedyBot v0.1 by Sam Feldman\n\n");
     static char buffer[3000]; // used to store the input
 
     // used to aid in tokenizing the input

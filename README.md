@@ -5,8 +5,12 @@ Learning about chess engines, and performance/optimization. Goal to eventually s
 - UCI command line interface should be compatible with most UCI GUIs (tested with cutechess)
 - BitBoard internal representation
 - Magic BitBoard move generation
+- psuedo-legal move generation
 - 126 byte lightweight board state
 - copy/make move making scheme (for now)
+- basic move ordering
+- quiesence search
+- evaluation based on material
 - using `pthreads.h` so the bot must run in a POSIX environment like linux or macOS, for windows you will need a compatibility layer
 - testing with cutechess (integration testing), and custom tests (unit testing)
 
